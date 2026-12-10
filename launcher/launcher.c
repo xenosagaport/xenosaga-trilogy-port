@@ -172,7 +172,8 @@ static void load_settings(void)
     set.fullscreen = 1;
     for (int i = 0; i < 3; i++) {
         set.g[i].gl = 1;
-        set.g[i].widescreen = 1;
+        /* Episode III's 16:9 only stretches the 4:3 picture so far */
+        set.g[i].widescreen = i != 2;
         set.g[i].scale = 0;     /* chosen from the display below */
     }
     if (read_ini(conf_file, NULL))
