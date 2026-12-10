@@ -93,6 +93,17 @@ int lp_isdir(const char *path)
     return stat(path, &st) == 0 && S_ISDIR(st.st_mode);
 }
 
+int lp_path_kind(const char *path)
+{
+    struct stat st;
+
+    if (lstat(path, &st) != 0)
+        return errno == ENOENT ? LP_PATH_MISSING : -1;
+    if (S_ISLNK(st.st_mode))
+        return LP_PATH_LINK;
+    return S_ISDIR(st.st_mode) ? LP_PATH_DIR : LP_PATH_FILE;
+}
+
 long long lp_filesize(const char *path)
 {
     struct stat st;
@@ -102,6 +113,7 @@ long long lp_filesize(const char *path)
 
 int lp_replace(const char *from, const char *to) { return rename(from, to); }
 int lp_remove(const char *path) { return unlink(path); }
+int lp_rmdir(const char *path) { return rmdir(path); }
 
 int lp_cpus(void)
 {
@@ -283,7 +295,7 @@ static int cmp_ent(const void *a, const void *b)
     return strcasecmp(x->name, y->name);
 }
 
-int lp_list_dir(const char *dir, LpDirEnt **out)
+static int list_dir(const char *dir, LpDirEnt **out, int all)
 {
     DIR *d = opendir(dir);
     struct dirent *e;
@@ -295,8 +307,9 @@ int lp_list_dir(const char *dir, LpDirEnt **out)
         return -1;
     while ((e = readdir(d)) != NULL) {
         char path[LP_PATH];
+        int kind = -1;
 
-        if (e->d_name[0] == '.')
+        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..") || (!all && e->d_name[0] == '.'))
             continue;
         if (n == cap) {
             LpDirEnt *nv = realloc(v, (size_t)(cap = cap ? cap * 2 : 64) * sizeof(*v));
@@ -305,9 +318,12 @@ int lp_list_dir(const char *dir, LpDirEnt **out)
                 break;
             v = nv;
         }
-        snprintf(path, sizeof(path), "%s/%s", strcmp(dir, "/") ? dir : "", e->d_name);
+        if ((size_t)snprintf(path, sizeof(path), "%s/%s", strcmp(dir, "/") ? dir : "", e->d_name) < sizeof(path))
+            kind = lp_path_kind(path);
         snprintf(v[n].name, sizeof(v[n].name), "%s", e->d_name);
-        v[n].is_dir = lp_isdir(path);
+        v[n].is_link = kind == LP_PATH_LINK;
+        /* Keep directory links browsable in the normal listing. */
+        v[n].is_dir = kind == LP_PATH_DIR || (!all && v[n].is_link && lp_isdir(path));
         n++;
     }
     closedir(d);
@@ -316,6 +332,9 @@ int lp_list_dir(const char *dir, LpDirEnt **out)
     *out = v;
     return n;
 }
+
+int lp_list_dir(const char *dir, LpDirEnt **out) { return list_dir(dir, out, 0); }
+int lp_list_dir_all(const char *dir, LpDirEnt **out) { return list_dir(dir, out, 1); }
 
 int lp_roots(LpDirEnt **out)
 {
