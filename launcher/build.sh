@@ -21,5 +21,5 @@ ASSETS=(inter=third_party/Inter-Regular.ttf inter_semi=third_party/Inter-SemiBol
 if [ ! -f "$OUT/assets.h" ] || [ -n "$(find mkassets.py third_party art -newer "$OUT/assets.h" -print -quit)" ]; then
     python3 mkassets.py "$OUT/assets.h" "${ASSETS[@]}"
 fi
-"${CC:-gcc}" "${CFLAGS[@]}" -I"$OUT" -I. -o "$OUT/xenosaga-launcher" launcher.c disc.c convert.c addons.c mcimport.c update.c lplat_posix.c "${LIBS[@]}"
+"${CC:-gcc}" "${CFLAGS[@]}" -I"$OUT" -I. -o "$OUT/xenosaga-launcher" launcher.c disc.c langpack.c convert.c addons.c mcimport.c update.c lplat_posix.c "${LIBS[@]}"
 echo "$OUT/xenosaga-launcher"

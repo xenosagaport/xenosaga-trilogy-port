@@ -56,6 +56,7 @@
 typedef struct GameSet {
     int gl, widescreen, scale;
     int movies_disc;            /* Episode I: play the movies from the disc, no copy in mods/Original */
+    char lang[LP_LANG_CODE_SIZE];   /* language pack code (de); "" = the game as on the disc */
     char disc[2][LP_PATH];
 } GameSet;
 
@@ -91,6 +92,11 @@ static Settings set;
 static char theatre_pak[LP_PATH];   /* XENO_PC_THEATRE_PAK at start-up (Episode I only) */
 static char conf_dir[LP_PATH], conf_file[LP_PATH], data_dir[LP_PATH], mods_dir[LP_PATH], mods_root[LP_PATH];
 static char extract_dir[LP_PATH], ffmpeg_cmd[LP_PATH], log_path[LP_PATH], exe_dir[LP_PATH], bin_dir[LP_PATH];
+/* language packs: where they are looked for (paths()), those for the chosen game */
+static char lang_dirs[4][LP_PATH];
+static LangPack *packs;
+static int npacks;
+static char lang_out[LP_PATH];  /* the chosen pack's files for the game (XENO_PC_LANG_DIR), "" = none */
 
 static void chomp(char *v)
 {
@@ -129,6 +135,10 @@ static void setting(const char *k, const char *v)
             g->scale = atoi(v);
         else if (!strcmp(k, "movies"))
             g->movies_disc = !strcmp(v, "disc");
+        else if (!strcmp(k, "lang")) {
+            if (langpack_valid_code(v))
+                strcpy(g->lang, v);
+        }
         else if (!strcmp(k, "disc1"))
             snprintf(g->disc[0], LP_PATH, "%s", v);
         else if (!strcmp(k, "disc2"))
@@ -263,6 +273,7 @@ static void save_settings(void)
                 g->disc[0], games[i].id, g->disc[1]);
         if (i == 0)
             fprintf(f, "%s.movies=%s\n", games[i].id, g->movies_disc ? "disc" : "copy");
+        fprintf(f, "%s.lang=%s\n", games[i].id, g->lang);
     }
     fclose(f);
     lp_replace(tmp, conf_file);
@@ -1784,7 +1795,106 @@ static void mods_readme(void)
 
 /* ---- options ---- */
 
-enum { R_GAME, R_RENDERER, R_DISPLAY, R_WIDE, R_SCALE, R_PAD, R_MOVIES, R_ADDONS, R_SAVES, R_DISC1, R_DISC2, R_LAUNCH,
+/* ---- language packs ---- */
+
+/* The packs for the chosen game (its disc 1: SLUS_204.69 -> SLUS-20469). */
+static void scan_langs(void)
+{
+    const char *dirs[4] = { lang_dirs[0], lang_dirs[1], lang_dirs[2], lang_dirs[3] };
+    char disc[16];
+    int k = 0;
+
+    free(packs);
+    packs = NULL;
+    for (const char *c = GI.boot[0]; *c && k < (int)sizeof(disc) - 1; c++)
+        if (*c != '.')
+            disc[k++] = *c == '_' ? '-' : *c;
+    disc[k] = 0;
+    npacks = langpack_scan(dirs, 4, GI.id, disc, &packs);
+}
+
+/* The chosen language's pack; NULL for the original (or when it is gone). */
+static const LangPack *cur_pack(void)
+{
+    for (int i = 0; G.lang[0] && i < npacks; i++)
+        if (!strcmp(packs[i].lang, G.lang))
+            return &packs[i];
+    return NULL;
+}
+
+static void cycle_lang(int d)
+{
+    int i = -1;                 /* -1 = the original */
+
+    for (int k = 0; k < npacks; k++)
+        if (!strcmp(packs[k].lang, G.lang))
+            i = k;
+    i = (i + 1 + d + npacks + 1) % (npacks + 1) - 1;
+    snprintf(G.lang, sizeof(G.lang), "%s", i < 0 ? "" : packs[i].lang);
+}
+
+static void lang_progress(void *ctx, int done, int total)
+{
+    char line[160];
+    static Uint32 last;
+    const LangPack *p = ctx;
+
+    if (!win || (done && done < total && SDL_GetTicks() - last < 50))
+        return;
+    last = SDL_GetTicks();
+    background();
+    nhits = 0;
+    header("Preparing the language\xe2\x80\xa6");
+    snprintf(line, sizeof(line), "%s: making the translated game files from your disc (%d / %d)", p->name, done,
+             total);
+    text(72, 170, 24, 0, C_TEXT, LEFT, line);
+    fill(72, 214, 700, 14, (Col){ 30, 38, 60, 255 });
+    fill(72, 214, total ? 700.0f * done / total : 0, 14, C_ACCENT);
+    present();
+    SDL_PumpEvents();
+}
+
+/* Makes the chosen pack's files (once per pack version and disc) into
+ * <data>/game/lang/<game>-<lang>; sets lang_out. 0 = ok (also for none). */
+static int prepare_lang(char *err, size_t errsize)
+{
+    const LangPack *p = cur_pack();
+    Disc d;
+
+    lang_out[0] = 0;
+    if (!p)
+        return 0;
+    if (!langpack_valid_code(p->lang)) {
+        snprintf(err, errsize, "The language pack has an invalid code.");
+        return -1;
+    }
+    disc_expect_file = GI.boot[0];
+    disc_expect_name = GI.name[0];
+    if (disc_open(&d, G.disc[0], err, errsize) != 0)
+        return -1;
+    if ((size_t)snprintf(lang_out, sizeof(lang_out), "%s%cgame%clang%c%s-%s",
+                         data_dir, LP_SEP, LP_SEP, LP_SEP, GI.id, p->lang) >= sizeof(lang_out)) {
+        snprintf(err, errsize, "The language pack output path is too long.");
+        disc_close(&d);
+        lang_out[0] = 0;
+        return -1;
+    }
+    {
+        char parent[LP_PATH];
+
+        snprintf(parent, sizeof(parent), "%s%cgame%clang", data_dir, LP_SEP, LP_SEP);
+        lp_mkdirs(parent);
+    }
+    if (langpack_apply(p, &d, lang_out, lang_progress, (void *)p, err, errsize) != 0) {
+        disc_close(&d);
+        lang_out[0] = 0;
+        return -1;
+    }
+    disc_close(&d);
+    return 0;
+}
+
+enum { R_GAME, R_RENDERER, R_DISPLAY, R_WIDE, R_SCALE, R_PAD, R_LANG, R_MOVIES, R_ADDONS, R_SAVES, R_DISC1, R_DISC2, R_LAUNCH,
        R_QUIT, R_COUNT };
 #define ROW_STEP 41
 static float row_h = 38;        /* height of a row's highlight */
@@ -1895,6 +2005,30 @@ static const char *row_help(int r)
         return "Left/Right: the button icons shown in the game, and A to confirm / B to cancel on Xbox and Switch "
                "controllers (all episodes; also in the game's Mod Options). Press to remap any button for this "
                "episode, controller and keyboard.";
+    case R_LANG: {
+        const LangPack *p = cur_pack();
+
+        if (!npacks)
+            snprintf(h, sizeof(h), "The game's text as on your disc (English). Language packs translate it: put a "
+                     "pack's folder into %s.", lang_dirs[1]);
+        else if (!p && G.lang[0])
+            snprintf(h, sizeof(h), "The language pack \"%s\" is no longer there, so the game starts in English.",
+                     G.lang);
+        else if (!p)
+            snprintf(h, sizeof(h), "The game's text as on your disc (English). Left/Right: %d language pack%s.",
+                     npacks, npacks > 1 ? "s" : "");
+        else {
+            int k = snprintf(h, sizeof(h), "%s, version %s", p->name, p->version);
+
+            if (p->authors[0])
+                k += snprintf(h + k, sizeof(h) - k, ", by %s", p->authors);
+            if (p->total)
+                k += snprintf(h + k, sizeof(h) - k, ". %d of %d lines translated", p->translated, p->total);
+            snprintf(h + k, sizeof(h) - k, ". The translated files are made from your own disc when the game "
+                     "starts (once); the pack holds no game data.");
+        }
+        return h;
+    }
     case R_DISC1:
     case R_DISC2: {
         int k = r == R_DISC2;
@@ -1938,7 +2072,7 @@ static void value_row(int r, int sel, float y, const char *label, const char *va
     if (value) {
         char fit[256];
         float room = ROW_W - 80 - text_w(label, 19, 1);
-        int arrows = enabled && !is_disc;
+        int arrows = enabled && !is_disc && (r != R_LANG || npacks);
         Col ac = r == sel ? C_ACCENT : C_FAINT;
 
         snprintf(fit, sizeof(fit), "%s", value);
@@ -1978,6 +2112,7 @@ static void switch_game(int g, char *err, size_t errsize)
         return;
     set.game = g;
     default_scale();
+    scan_langs();
     check_discs();
     if (!disc_err[0][0])
         prepare(err, errsize);
@@ -2046,10 +2181,11 @@ static void icon(int kind, float x, float y, Col c)
 
 /* ---- the settings, in sections ---- */
 
-enum { T_GRAPHICS, T_DISPLAY, T_CONTROLLER, T_DISCS, T_COUNT };
-static const char *const tab_names[T_COUNT] = { "Graphics", "Display", "Controller", "Discs & movies" };
+enum { T_GRAPHICS, T_DISPLAY, T_LANGUAGE, T_CONTROLLER, T_DISCS, T_COUNT };
+static const char *const tab_names[T_COUNT] = { "Graphics", "Display", "Language & movies", "Controller", "Discs" };
 static const int tab_rows[T_COUNT][3] = {
-    { R_RENDERER, R_SCALE, -1 }, { R_DISPLAY, R_WIDE, -1 }, { R_PAD, -1, -1 }, { R_DISC1, R_DISC2, R_MOVIES } };
+    { R_RENDERER, R_SCALE, -1 }, { R_DISPLAY, R_WIDE, -1 }, { R_LANG, R_MOVIES, -1 },
+    { R_PAD, -1, -1 }, { R_DISC1, R_DISC2, -1 } };
 
 static const char *row_value(int r, char *v, size_t n)
 {
@@ -2063,6 +2199,12 @@ static const char *row_value(int r, char *v, size_t n)
         return v;
     case R_PAD:
         snprintf(v, n, "%s buttons%s", pad_names[pad_get()], ct_custom(set.game) ? "  \xc2\xb7  custom" : "");
+        return v;
+    case R_LANG:
+        if (cur_pack())
+            snprintf(v, n, "%s", cur_pack()->name);
+        else
+            snprintf(v, n, "%s", G.lang[0] ? "English  (pack missing)" : "English  (original)");
         return v;
     case R_MOVIES: return G.movies_disc ? "From the disc" : "Copy to the mods folder";
     case R_DISC1: return G.disc[0][0] ? base_name(G.disc[0]) : "Choose\xe2\x80\xa6";
@@ -2079,6 +2221,7 @@ static const char *row_label(int r)
     case R_WIDE: return "Widescreen";
     case R_SCALE: return "Internal resolution";
     case R_PAD: return "Button pictures";
+    case R_LANG: return "Language";
     case R_MOVIES: return "Movies";
     case R_DISC1: return GI.discs > 1 ? "Disc 1 image" : "Disc image";
     case R_DISC2: return "Disc 2 image";
@@ -2090,6 +2233,8 @@ static int row_enabled(int r)
 {
     if (r == R_SCALE)
         return G.gl;
+    if (r == R_LANG)
+        return npacks > 0 || G.lang[0];
     return 1;
 }
 
@@ -2100,6 +2245,13 @@ static void row_change(int sel, int act, char *err, size_t errsize)
 
     switch (sel) {
     case R_RENDERER: G.gl = !G.gl; break;
+    case R_LANG:
+        if (npacks)
+            cycle_lang(d);
+        else if (G.lang[0])
+            G.lang[0] = 0;
+        save_settings();
+        break;
     case R_DISPLAY: toggle_fullscreen(); break;
     case R_WIDE: G.widescreen = !G.widescreen; break;
     case R_PAD:
@@ -2426,6 +2578,7 @@ static int options(void)
                 else
                     chip(&cx, y, C_GOOD, GI.discs > 1 && !G.disc[1][0] ? "Disc 1 ready" : GI.discs > 1 ? "Discs ready"
                                                                                                : "Disc ready", NULL);
+                chip(&cx, y, (Col){ 0 }, "Language", cur_pack() ? cur_pack()->name : "English");
                 if (G.gl)
                     snprintf(v, sizeof(v), "%dx \xc2\xb7 %s \xc2\xb7 %s", G.scale, scale_tag(G.scale),
                              G.widescreen ? "16:9" : "4:3");
@@ -2648,6 +2801,11 @@ static void game_env(void)
     lp_setenv("XENO_ISO2", GI.discs > 1 && G.disc[1][0] ? G.disc[1] : NULL);
     lp_setenv("XENO_GAME_DIR", set.game == 0 ? extract_dir : NULL);
     lp_setenv("XENO_PC_MODS_DIR", mods_dir);
+    /* the chosen language pack: the game reads its files before the disc's, its
+     * strings.json and glyphs from the pack folder */
+    lp_setenv("XENO_PC_LANG", lang_out[0] && cur_pack() ? cur_pack()->lang : NULL);
+    lp_setenv("XENO_PC_LANG_DIR", lang_out[0] ? lang_out : NULL);
+    lp_setenv("XENO_PC_LANG_PACK", lang_out[0] && cur_pack() ? cur_pack()->dir : NULL);
     /* the Episode I preview pack AppRun found must not reach the other games */
     lp_setenv("XENO_PC_THEATRE_PAK", set.game == 0 && theatre_pak[0] ? theatre_pak : NULL);
     lp_setenv("XENO_PC_RENDERER", G.gl ? "gl" : "software");
@@ -2795,6 +2953,18 @@ static void paths(void)
         snprintf(mods_root, sizeof(mods_root), "%s%cmods", data_dir, LP_SEP);
 #endif
     snprintf(extract_dir, sizeof(extract_dir), "%s%cgame%cextracted-iso", data_dir, LP_SEP, LP_SEP);
+    /* language packs, the first of a language wins: a test folder, the user's
+     * data folder, a lang folder next to the AppImage, then those it brings */
+    if ((e = getenv("XENO_LAUNCHER_LANG_DIR")) && *e)
+        snprintf(lang_dirs[0], sizeof(lang_dirs[0]), "%s", e);
+    snprintf(lang_dirs[1], sizeof(lang_dirs[1]), "%s%clang", data_dir, LP_SEP);
+    if ((e = getenv("APPIMAGE")) && *e && strrchr(e, LP_SEP))
+        snprintf(lang_dirs[2], sizeof(lang_dirs[2]), "%.*s%clang", (int)(strrchr(e, LP_SEP) - e), e, LP_SEP);
+    else
+        snprintf(lang_dirs[2], sizeof(lang_dirs[2]), "%s%clang", bin_dir, LP_SEP);
+    /* bin_dir, not exe_dir: in the AppImage the launcher runs through lib32/ld-linux.so.2 */
+    snprintf(lang_dirs[3], sizeof(lang_dirs[3]), "%s%c..%cshare%cxenosaga-pc%clang", bin_dir, LP_SEP, LP_SEP, LP_SEP,
+             LP_SEP);
     snprintf(log_path, sizeof(log_path), "%s%cconvert.log", data_dir, LP_SEP);
     if ((e = getenv("XENO_FFMPEG")) && *e)
         snprintf(ffmpeg_cmd, sizeof(ffmpeg_cmd), "%s", e);
@@ -4440,10 +4610,16 @@ static int hand_off(const char *what, const char *file, const char *game)
     return 75;
 }
 
+/* An older version chosen in Updates plays instead of this one's game. */
+static int plays_older(void)
+{
+    return set.up_play[0] && !updates_off() && up_runnable(set.up_play);
+}
+
 static int start_game(void)
 {
     /* an older version chosen in Updates: AppRun starts its AppImage straight into its game */
-    if (set.up_play[0] && !updates_off() && up_runnable(set.up_play))
+    if (plays_older())
         return hand_off("play", up_path(set.up_play), GI.id);
     set_mods_dir();
     set_game_argv();
@@ -4526,6 +4702,7 @@ int main(int argc, char **argv)
         set.game = chosen;
     }
     set_mods_dir();
+    scan_langs();
     check_discs();
 
     if (auto_start && launch_ready() && !addon_arg) {
@@ -4553,6 +4730,10 @@ int main(int argc, char **argv)
                 conv_free(c);
                 free(files);
             }
+        }
+        if (ok && !plays_older() && prepare_lang(err, sizeof(err)) != 0) {
+            fprintf(stderr, "xenosaga-launcher: language pack: %s\n", err);
+            ok = 0;
         }
         if (ok) {
             SDL_Quit();
@@ -4594,8 +4775,15 @@ int main(int argc, char **argv)
         up_check_start();       /* in the background; quiet when offline */
     if (addon_arg)
         install_addon(addon_arg);
-    go = options();
-    save_settings();
+    for (;;) {
+        go = options();
+        save_settings();
+        /* the language files only for this version's own game: a restart (another
+         * version switched to) or an older version played needs none */
+        if (go != 1 || plays_older() || prepare_lang(err, sizeof(err)) == 0)
+            break;
+        message_screen("Language pack", err, C_BAD);
+    }
     conv_free(conv);
     conv = NULL;
     close_window_safely();
