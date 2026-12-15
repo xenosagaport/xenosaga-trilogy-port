@@ -1930,23 +1930,23 @@ static void draw_setup_panel(float x, float y, float w)
     if (set.game != 0 || !conv || setup_state == 0)
         return;
     if (setup_state == 3) {
-        text(x, y, 24, 1, C_WARN, LEFT, "Setup incomplete");
-        text_wrap(x, y + 36, w, 19, C_DIM, setup_msg);
+        text(x, y, 20, 1, C_WARN, LEFT, "Setup incomplete");
+        text_wrap(x, y + 34, w, 15, C_DIM, setup_msg);
         return;
     }
     conv_status(conv, &s);
-    text(x, y, 24, 1, setup_state == 1 ? C_TEXT : C_GOOD, LEFT,
+    text(x, y, 20, 1, setup_state == 1 ? C_TEXT : C_GOOD, LEFT,
          setup_state == 1 ? "First-time setup" : "Setup complete \xe2\x9c\x93");
     bar = (float)s.fraction;
-    fill(x, y + 40, w, 14, (Col){ 30, 38, 60, 255 });
-    fill(x, y + 40, w * bar, 14, setup_state == 1 ? C_ACCENT : C_GOOD);
+    fill(x, y + 36, w, 8, (Col){ 30, 38, 60, 255 });
+    fill(x, y + 36, w * bar, 8, setup_state == 1 ? C_ACCENT : C_GOOD);
     if (G.movies_disc)
         snprintf(line, sizeof(line), "Movies: disc");
     else
         snprintf(line, sizeof(line), "Movies %d / %d", s.movies_done, s.movies_total);
-    text(x, y + 66, 19, 0, C_DIM, LEFT, line);
+    text(x, y + 56, 15, 0, C_DIM, LEFT, line);
     snprintf(line, sizeof(line), "Music %d / %d", s.music_done, s.music_total);
-    text(x + w, y + 66, 19, 0, C_DIM, RIGHT, line);
+    text(x + w, y + 56, 15, 0, C_DIM, RIGHT, line);
     if (setup_state == 1) {
         Uint32 el = (SDL_GetTicks() - setup_start) / 1000;
 
@@ -1958,18 +1958,18 @@ static void draw_setup_panel(float x, float y, float w)
         } else {
             snprintf(line, sizeof(line), "%d%%", (int)(s.fraction * 100));
         }
-        text(x, y + 94, 19, 0, C_DIM, LEFT, line);
-        text_wrap(x, y + 126, w, 18, C_FAINT,
+        text(x, y + 78, 15, 0, C_DIM, LEFT, line);
+        text_wrap(x, y + 108, w, 14, C_FAINT,
                   G.movies_disc ? "Converting the disc's streamed music and voices (Ogg) into the mods folder. "
-                                  "This happens once; Launch unlocks when it is done."
+                                  "This happens once; Play unlocks when it is done."
                                 : "Converting the disc's movies and streamed music and voices into the mods folder. "
-                                  "This happens once; Launch unlocks when it is done.");
+                                  "This happens once; Play unlocks when it is done.");
     } else if (s.failed) {
         snprintf(line, sizeof(line), "%d file(s) could not be converted; the game plays those from the disc. "
                  "Details: %s", s.failed, log_path);
-        text_wrap(x, y + 94, w, 18, C_WARN, line);
+        text_wrap(x, y + 82, w, 14, C_WARN, line);
     } else {
-        text_wrap(x, y + 94, w, 18, C_FAINT, mods_dir);
+        text_wrap(x, y + 82, w, 14, C_FAINT, mods_dir);
     }
 }
 
@@ -2664,11 +2664,11 @@ static int options(void)
             text(tx + 18, ty + 74, 13, 0, locked ? C_FAINT : C_DIM, LEFT, locked ? "Not available yet" : tile_s[i]);
             hit(tx, ty, tw, th, 300 + H_TILE0 + i);
         }
-        /* first-time setup of Episode I: its progress beside the tiles */
+        /* first-time setup of Episode I: its progress above the tiles, at the right */
         if (!locked && set.game == 0 && conv && (setup_state == 1 || setup_state == 3)) {
-            float px = 980, pw = VW - 72 - px, ph = 250, py = VH - 56 - 26 - ph;
+            float pw = 320, ph = 166, px = VW - 72 - 18 - pw, py = VH - 56 - 26 - 104 - 18 - 18 - ph;
 
-            panel(px - 16, py - 16, pw + 32, ph + 16);
+            panel(px - 18, py - 18, pw + 36, ph + 36);
             draw_setup_panel(px, py, pw);
         }
 
