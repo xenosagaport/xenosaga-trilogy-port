@@ -206,7 +206,7 @@
         { "label": "16:9", "set": { "ep3.widescreen": "1" } },
         { "label": "4:3", "set": { "ep3.widescreen": "0" } }
       ],
-      "defaults": { "ep3.widescreen": "0" }
+      "defaults": { "ep3.widescreen": "1" }
     },
     {
       "id": "ep3-scale",
