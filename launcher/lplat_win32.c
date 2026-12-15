@@ -1,9 +1,8 @@
 /*
- * The launcher's OS layer for Windows (MinGW-w64). Not compiled or tested
- * yet: see pc/windows/README.md.
+ * The launcher's OS layer for Windows (MinGW-w64); see windows/README.md.
  *
  * Paths are UTF-8 throughout: the executable carries a manifest with
- * <activeCodePage>UTF-8</activeCodePage> (pc/windows/launcher.manifest,
+ * <activeCodePage>UTF-8</activeCodePage> (windows/launcher.manifest,
  * Windows 10 1903 and later), so the C library's fopen and the -A Win32
  * functions take UTF-8 file names.
  */
@@ -264,7 +263,7 @@ LpProc *lp_spawn(const char *const argv[], int pipe_in, int pipe_out, const char
     si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
     si.StartupInfo.hStdInput = pipe_in ? in_r : nul;
     si.StartupInfo.hStdOutput = pipe_out ? out_w : nul;
-    si.StartupInfo.hStdError = err ? err : nul;
+    si.StartupInfo.hStdError = pipe_out == LP_PIPE_ERR_TOO ? si.StartupInfo.hStdOutput : err ? err : nul;
     /* The child inherits only its three handles: otherwise every inheritable
      * handle of the launcher (other workers' files and pipes) goes along and
      * stays open in it, so those files cannot be deleted in time. */
@@ -388,9 +387,34 @@ int lp_proc_wait(LpProc *p)
 
 void lp_proc_kill(LpProc *p) { TerminateProcess(p->proc, 1); }
 
-/* No exec on Windows: start the game, wait for it, pass its exit code on. */
-int lp_exec(const char *const argv[])
+uint64_t lp_free_bytes(const char *dir)
 {
+    ULARGE_INTEGER avail;
+
+    return GetDiskFreeSpaceExA(dir, &avail, NULL, NULL) ? avail.QuadPart : 0;
+}
+
+/* Windows 10 and later bring bsdtar as tar.exe. The launcher is a 32-bit
+ * program: it sees the 64-bit system folder as Sysnative. */
+void lp_bsdtar(char *out, size_t size)
+{
+    static const char *const sub[] = { "Sysnative", "System32" };
+    char win[MAX_PATH];
+    UINT n = GetWindowsDirectoryA(win, sizeof(win));
+
+    for (int i = 0; n && n < sizeof(win) && i < 2; i++) {
+        snprintf(out, size, "%s\\%s\\tar.exe", win, sub[i]);
+        if (lp_isfile(out))
+            return;
+    }
+    snprintf(out, size, "bsdtar.exe");
+}
+
+/* No exec on Windows: start the game, wait for it, pass its exit code on. */
+int lp_exec(const char *const argv[], const char *log)
+{
+    SECURITY_ATTRIBUTES sa = { sizeof(sa), NULL, TRUE };
+    HANDLE out = INVALID_HANDLE_VALUE;
     STARTUPINFOA si;
     PROCESS_INFORMATION pi;
     static char cmd[32768];
@@ -398,10 +422,23 @@ int lp_exec(const char *const argv[])
 
     memset(&si, 0, sizeof(si));
     si.cb = sizeof(si);
+    if (log)
+        out = CreateFileA(log, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, CREATE_ALWAYS, 0, NULL);
+    if (out != INVALID_HANDLE_VALUE) {
+        si.dwFlags = STARTF_USESTDHANDLES;
+        si.hStdOutput = si.hStdError = out;
+    }
     quote_args(argv, cmd, sizeof(cmd));
-    if (!CreateProcessA(NULL, cmd, NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi))
+    if (!CreateProcessA(NULL, cmd, NULL, NULL, out != INVALID_HANDLE_VALUE, CREATE_SUSPENDED, NULL, NULL, &si, &pi)) {
+        if (out != INVALID_HANDLE_VALUE)
+            CloseHandle(out);
         return -1;
+    }
+    AllowSetForegroundWindow(pi.dwProcessId);   /* the game's window may come to the front */
+    ResumeThread(pi.hThread);
     CloseHandle(pi.hThread);
+    if (out != INVALID_HANDLE_VALUE)
+        CloseHandle(out);
     WaitForSingleObject(pi.hProcess, INFINITE);
     GetExitCodeProcess(pi.hProcess, &code);
     CloseHandle(pi.hProcess);

@@ -25,6 +25,9 @@
  * (saves, extracted files, logs), XENO_LAUNCHER_CONFIG_DIR (settings),
  * XENO_FFMPEG (the ffmpeg command), XENO_LAUNCHER_NOTE (a line shown under the
  * renderer choice, e.g. the AppImage's missing-32-bit-GL-driver hint).
+ *
+ * Windows has no AppRun: win_setup() does its part, and an episode whose
+ * program is not next to the launcher is shown as not available there yet.
  */
 #include <SDL.h>
 #include <ctype.h>
@@ -98,6 +101,28 @@ static LangPack *packs;
 static int npacks;
 static char lang_out[LP_PATH];  /* the chosen pack's files for the game (XENO_PC_LANG_DIR), "" = none */
 
+#ifdef _WIN32
+#define LOCKED_CHIP "Not on Windows yet"
+#define LOCKED_TEXT "This episode is not in the Windows version yet. It plays in the Linux version."
+#define HOME_WORD "launcher"        /* what the mods folder sits next to */
+#else
+#define LOCKED_CHIP "Port in the works"
+#define LOCKED_TEXT "This episode appears here as soon as its port exists, with its own discs and settings."
+#define HOME_WORD "AppImage"
+#endif
+
+static int available(int g)
+{
+#ifdef _WIN32
+    char p[LP_PATH + 32];
+
+    snprintf(p, sizeof(p), "%s\\%s.exe", bin_dir, games[g].bin);
+    if (!lp_isfile(p))
+        return 0;
+#endif
+    return games[g].available;
+}
+
 static void chomp(char *v)
 {
     size_t n = strlen(v);
@@ -111,7 +136,7 @@ static void setting(const char *k, const char *v)
 {
     if (!strcmp(k, "game")) {
         for (int i = 0; i < 3; i++)
-            if (!strcmp(v, games[i].id) && games[i].available)
+            if (!strcmp(v, games[i].id) && available(i))
                 set.game = i;
         return;
     }
@@ -597,7 +622,7 @@ static void art_init(void)
 
         if (!p)
             continue;
-        if (!games[i].available)        /* an episode still to come: faded */
+        if (!available(i))              /* an episode still to come: faded */
             for (int k = 0; k < w * h; k++) {
                 Uint8 *q = p + 3 * k;
                 int l = (q[0] * 3 + q[1] * 6 + q[2]) / 10;
@@ -1355,8 +1380,8 @@ static void scan_discs(void)
     ncands = 0;
     if (app && *app) {
         snprintf(d, sizeof(d), "%s", app);
-        if (strrchr(d, '/'))
-            *strrchr(d, '/') = 0;
+        if (strrchr(d, LP_SEP))
+            *strrchr(d, LP_SEP) = 0;
         scan_dir(d, 1);
     }
     scan_dir(exe_dir, 1);
@@ -2108,7 +2133,7 @@ static void default_scale(void);
 
 static void switch_game(int g, char *err, size_t errsize)
 {
-    if (g < 0 || g > 2 || !games[g].available || g == set.game)
+    if (g < 0 || g > 2 || !available(g) || g == set.game)
         return;
     set.game = g;
     default_scale();
@@ -2127,9 +2152,13 @@ static void switch_game(int g, char *err, size_t errsize)
  * self-update under it (RECOMPLAUNCHER=1): no update check, no Updates screen. */
 static int updates_off(void)
 {
+#ifdef _WIN32
+    return 1;                   /* update.c swaps AppImages; the Windows release is a folder */
+#else
     const char *e = getenv("RECOMPLAUNCHER");
 
     return e && *e && strcmp(e, "0");
+#endif
 }
 
 static int row_visible(int r)
@@ -2493,7 +2522,7 @@ static int options(void)
     if (!launch_ready() && disc_err[0][0])
         focus = H_PLAY;
     for (;;) {
-        int locked = !games[view].available, ready = !locked && launch_ready();
+        int locked = !available(view), ready = !locked && launch_ready();
         int need_disc = !locked && disc_err[0][0];
         int preparing = !locked && !ready && !need_disc && set.game == 0 && setup_state == 1;
         static const char *const tile_t[4] = { "Settings", "Controls", "Saves", "Add-ons" };
@@ -2569,7 +2598,7 @@ static int options(void)
             float cx = ROW_X;
 
             if (locked) {
-                chip(&cx, y, C_WARN, "Port in the works", NULL);
+                chip(&cx, y, C_WARN, LOCKED_CHIP, NULL);
             } else {
                 if (view == 2)
                     chip(&cx, y, C_WARN, "Early port", NULL);
@@ -2623,8 +2652,7 @@ static int options(void)
         }
         /* under Play: the disc, or why it cannot start */
         if (locked)
-            text_wrap(ROW_X, y, 560, 16, C_DIM,
-                      "Episode III appears here as soon as its port exists, with its own discs and settings.");
+            text_wrap(ROW_X, y, 560, 16, C_DIM, LOCKED_TEXT);
         else if (need_disc)
             text_wrap(ROW_X, y, 560, 16, C_DIM, disc_err[0]);
         else {
@@ -2692,9 +2720,9 @@ static int options(void)
         if (mouse_row >= 100 && mouse_row < 103) {      /* an episode */
             if (act == A_OK || act == A_LEFT || act == A_RIGHT) {
                 view = mouse_row - 100;
-                if (games[view].available)
+                if (available(view))
                     switch_game(view, err, sizeof(err));
-                focus = games[view].available ? H_PLAY : H_QUIT;
+                focus = available(view) ? H_PLAY : H_QUIT;
             }
             mouse_row = -1;
             mouse_side = 0;
@@ -2712,9 +2740,9 @@ static int options(void)
         mouse_side = 0;
         if ((act == A_LEFT || act == A_RIGHT) && shoulder) {
             view = (view + (act == A_LEFT ? -1 : 1) + 3) % 3;
-            if (games[view].available)
+            if (available(view))
                 switch_game(view, err, sizeof(err));
-            focus = games[view].available ? H_PLAY : H_QUIT;
+            focus = available(view) ? H_PLAY : H_QUIT;
             continue;
         }
         switch (act) {
@@ -3198,7 +3226,7 @@ static void install_addon(const char *archive)
         }
         y += 12;
         /* row 0: target game */
-        snprintf(v, sizeof(v), "%s%s", games[game].title, games[game].available ? "" : "  (not playable yet)");
+        snprintf(v, sizeof(v), "%s%s", games[game].title, available(game) ? "" : "  (not playable yet)");
         if (sel == 0)
             sel_bar(64, y - 6, 800, 44);
         text(90, y, 23, sel == 0, C_TEXT, LEFT, "Install for");
@@ -3239,7 +3267,7 @@ static void install_addon(const char *archive)
                  CENTER, i ? "Cancel" : "Install");
             hit(bx, y, 390, 54, r);
         }
-        snprintf(err, sizeof(err), "Goes into mods%c%s%c in the mods folder next to the AppImage.", LP_SEP,
+        snprintf(err, sizeof(err), "Goes into mods%c%s%c in the mods folder next to the " HOME_WORD ".", LP_SEP,
                  games[game].id, LP_SEP);
         text_wrap(920, 150, 300, 19, C_DIM, err);
         text_wrap(920, 230, 300, 18, C_FAINT,
@@ -4616,16 +4644,52 @@ static int plays_older(void)
     return set.up_play[0] && !updates_off() && up_runnable(set.up_play);
 }
 
+#ifdef _WIN32
+/* What AppRun does on Linux: the launcher's own log (a windowed program has no
+ * stderr), the running game's control file and the Event Theatre previews. */
+static void win_setup(void)
+{
+    static const char *const pak[] = { "ep1\\theatre.pak", "theatre.pak" };
+    char p[LP_PATH + 32];
+    FILE *f;
+
+    join(p, sizeof(p), data_dir, "launcher.log");
+    if (freopen(p, "w", stderr))
+        setvbuf(stderr, NULL, _IONBF, 0);
+    if (!getenv("XENO_PC_CONTROL")) {
+        join(p, sizeof(p), data_dir, "control");
+        if ((f = fopen(p, "a")))
+            fclose(f);
+        lp_setenv("XENO_PC_CONTROL", p);
+    }
+    for (int i = 0; i < 2 && !theatre_pak[0]; i++) {
+        join(p, sizeof(p), mods_root, pak[i]);
+        if (lp_isfile(p))
+            snprintf(theatre_pak, sizeof(theatre_pak), "%s", p);
+    }
+}
+#endif
+
 static int start_game(void)
 {
+    char log[LP_PATH + 32];
+#ifdef _WIN32
+    char msg[LP_PATH + 80];
+#endif
+
     /* an older version chosen in Updates: AppRun starts its AppImage straight into its game */
     if (plays_older())
         return hand_off("play", up_path(set.up_play), GI.id);
     set_mods_dir();
     set_game_argv();
     game_env();
-    lp_exec(game_argv);
+    join(log, sizeof(log), data_dir, "last-run.log");
+    lp_exec(game_argv, log);
     fprintf(stderr, "xenosaga-launcher: cannot start %s\n", game_path);
+#ifdef _WIN32
+    snprintf(msg, sizeof(msg), "The game's program could not be started:\n%s", game_path);
+    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Xenosaga", msg, NULL);
+#endif
     return 1;
 }
 
@@ -4637,12 +4701,18 @@ int main(int argc, char **argv)
     int n_iso = 0;
 
     paths();
+#ifdef _WIN32
+    win_setup();
+#endif
     load_settings();
     migrate();
     {
         const char *b = getenv("XENO_BSDTAR");
 
-        snprintf(bsdtar_cmd, sizeof(bsdtar_cmd), "%s", b && *b ? b : "bsdtar");
+        if (b && *b)
+            snprintf(bsdtar_cmd, sizeof(bsdtar_cmd), "%s", b);
+        else
+            lp_bsdtar(bsdtar_cmd, sizeof(bsdtar_cmd));
     }
     up_init(data_dir, getenv("XENO_CURL"), getenv("APPIMAGE"), XL_VERSION, XL_ASSET);
     load_up_settings();
@@ -4658,7 +4728,7 @@ int main(int argc, char **argv)
             auto_start = 1;
         } else if (!strncmp(argv[i], "--game=", 7)) {
             for (int g = 0; g < 3; g++)
-                if (!strcmp(argv[i] + 7, games[g].id) && games[g].available)
+                if (!strcmp(argv[i] + 7, games[g].id) && available(g))
                     set.game = g;
         } else if (argv[i][0] != '-' && lp_isfile(argv[i]) && addon_is_archive(argv[i])) {
             addon_arg = argv[i];
@@ -4671,7 +4741,7 @@ int main(int argc, char **argv)
     for (int a = 0; a < n_iso; a++)
         for (int g = 0; g < 3; g++)
             for (int k = 0; k < games[g].discs; k++)
-                if (games[g].available && disc_ok_for(g, k, iso_arg[a], err, sizeof(err))) {
+                if (available(g) && disc_ok_for(g, k, iso_arg[a], err, sizeof(err))) {
                     snprintf(set.g[g].disc[k], LP_PATH, "%s", iso_arg[a]);
                     if (k == 0)
                         set.game = g;

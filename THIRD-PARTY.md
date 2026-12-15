@@ -22,6 +22,19 @@ The GPL asks whoever distributes FFmpeg binaries to also offer the matching
 source: attach the FFmpeg source of the bundled version to a release, or point
 to it, when publishing (see README, Releasing).
 
+## In the Windows zip
+
+| Component | Used for | Licence |
+|---|---|---|
+| SDL2 (`SDL2.dll`, the project's own MinGW build) | window, input, audio of the launcher and the games | zlib |
+| FFmpeg (`ffmpeg.exe`, `ffprobe.exe`, win64 GPL build of BtbN/FFmpeg-Builds) | as above | GPL-3.0 |
+| mingw-w64 C runtime and winpthreads, GCC's libgcc (linked in) | runtime of the launcher and the games | public domain, ZPL-2.1 and MIT; GPL-3.0 with the GCC runtime exception |
+| Inter, Cormorant Garamond, stb_truetype, stb_image | as above | as above |
+
+Add-on packs are unpacked with Windows' own `tar.exe`. The licence texts are in
+the zip's `licenses\` folder; FFmpeg's source is at https://ffmpeg.org and
+https://github.com/BtbN/FFmpeg-Builds.
+
 ## Game code
 
 The games themselves are built from the OpokXeno decompilations of Xenosaga

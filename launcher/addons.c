@@ -3,9 +3,10 @@
  * Theatre data from a .zip or .7z into a game's mods folder.
  *
  * The archive is read with bsdtar (libarchive, BSD licence; bundled in the
- * AppImage). Nothing is written before the user agrees, and then only files
- * of the media types below, at paths this code computes itself: archive
- * names are never used as paths (no absolute paths, no "..", no links).
+ * AppImage, part of Windows as tar.exe). Nothing is written before the user
+ * agrees, and then only files of the media types below, at paths this code
+ * computes itself: archive names are never used as paths (no absolute paths,
+ * no "..", no links).
  *
  * Recognised layouts (any leading folders are fine):
  *   mods/Replacements/<kind>/...   the launcher's own mods layout (also
@@ -26,10 +27,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
-#include <sys/stat.h>
-#include <sys/statvfs.h>
-#include <dirent.h>
-#include <unistd.h>
 
 #include "addons.h"
 
@@ -244,20 +241,19 @@ static const char *base_of(const char *p)
 {
     const char *s = strrchr(p, '/');
 
+#ifdef _WIN32
+    const char *b = strrchr(p, '\\');
+
+    if (b && (!s || b > s))
+        s = b;
+#endif
     return s ? s + 1 : p;
-}
-
-/* bsdtar runs through a shell only to merge stderr into the pipe. */
-static LpProc *run_bsdtar(const char *bsdtar, const char *script, const char *a1, const char *a2, const char *a3)
-{
-    const char *argv[] = { "/bin/sh", "-c", script, bsdtar, a1, a2, a3, NULL };
-
-    return lp_spawn(argv, 0, 1, NULL);
 }
 
 static void read_manifest(const char *bsdtar, AddonPlan *p, const char *member)
 {
-    LpProc *pr = run_bsdtar(bsdtar, "exec \"$0\" -xOf \"$1\" -- \"$2\" 2>/dev/null", p->archive, member, "");
+    const char *const argv[] = { bsdtar, "-xOf", p->archive, "--", member, NULL };
+    LpProc *pr = lp_spawn(argv, 0, 1, NULL);
     char line[300];
     int lines = 0;
 
@@ -294,6 +290,7 @@ static void read_manifest(const char *bsdtar, AddonPlan *p, const char *member)
 
 int addon_scan(const char *bsdtar, const char *archive, AddonPlan *p, char *err, size_t errsize)
 {
+    const char *const argv[] = { bsdtar, "-tvf", archive, NULL };
     LpProc *pr;
     char line[2048], manifest[1024] = "";
     int cap = 0;
@@ -315,7 +312,7 @@ int addon_scan(const char *bsdtar, const char *archive, AddonPlan *p, char *err,
             *strrchr(p->name, '.') = 0;
     }
     /* -tv: "perms links uid gid size month day time-or-year name" */
-    pr = run_bsdtar(bsdtar, "exec \"$0\" -tvf \"$1\" 2>&1", archive, "", "");
+    pr = lp_spawn(argv, 0, LP_PIPE_ERR_TOO, NULL);
     if (!pr) {
         snprintf(err, errsize, "Cannot run the archive reader (bsdtar).");
         return -1;
@@ -419,16 +416,17 @@ void addon_plan_free(AddonPlan *p)
 int addon_check_dest(AddonPlan *p, const char *mods_dir)
 {
     char path[2200];
-    struct stat st;
+    long long size;
 
     p->conflicts = 0;
     p->conflict_bytes = 0;
     for (int i = 0; i < p->nfiles; i++) {
         snprintf(path, sizeof(path), "%s/%s", mods_dir, p->files[i].dst);
-        p->files[i].exists = stat(path, &st) == 0;
+        size = lp_filesize(path);
+        p->files[i].exists = size >= 0;
         if (p->files[i].exists) {
             p->conflicts++;
-            p->conflict_bytes += (uint64_t)st.st_size;
+            p->conflict_bytes += (uint64_t)size;
         }
     }
     return p->conflicts;
@@ -436,18 +434,17 @@ int addon_check_dest(AddonPlan *p, const char *mods_dir)
 
 uint64_t addon_free_bytes(const char *dir)
 {
-    struct statvfs v;
     char d[LP_PATH];
 
     snprintf(d, sizeof(d), "%s", dir);
-    while (statvfs(d, &v) != 0) {           /* nearest existing parent */
-        char *s = strrchr(d, '/');
+    while (!lp_isdir(d)) {                  /* nearest existing parent */
+        char *s = strrchr(d, LP_SEP);
 
         if (!s || s == d)
             return 0;
         *s = 0;
     }
-    return (uint64_t)v.f_bavail * v.f_frsize;
+    return lp_free_bytes(d);
 }
 
 /* ---- installing ---- */
@@ -465,38 +462,33 @@ struct AddonJob {
 
 static void mkdirs_for(const char *file)
 {
-    char d[2400];
+    char d[2400], *s;
 
     snprintf(d, sizeof(d), "%s", file);
-    for (char *s = d + 1; *s; s++)
-        if (*s == '/') {
-            *s = 0;
-            mkdir(d, 0755);
-            *s = '/';
-        }
+    if ((s = strrchr(d, '/'))) {
+        *s = 0;
+        lp_mkdirs(d);
+    }
 }
 
 /* Removes a folder tree this code made (the staging folder); never follows links. */
 static void remove_tree(const char *dir)
 {
-    DIR *d = opendir(dir);
-    struct dirent *e;
+    LpDirEnt *e;
     char p[2400];
-    struct stat st;
+    int n = lp_list_dir_all(dir, &e);
 
-    if (!d)
+    if (n < 0)
         return;
-    while ((e = readdir(d)) != NULL) {
-        if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, ".."))
-            continue;
-        snprintf(p, sizeof(p), "%s/%s", dir, e->d_name);
-        if (lstat(p, &st) == 0 && S_ISDIR(st.st_mode))
+    for (int i = 0; i < n; i++) {
+        snprintf(p, sizeof(p), "%s%c%s", dir, LP_SEP, e[i].name);
+        if (lp_path_kind(p) == LP_PATH_DIR)
             remove_tree(p);
         else
-            unlink(p);
+            lp_remove(p);
     }
-    closedir(d);
-    rmdir(dir);
+    free(e);
+    lp_rmdir(dir);
 }
 
 /* bsdtar -T reads patterns: escape the wildcard characters. */
@@ -526,8 +518,8 @@ static int job_main(void *arg)
     int ok = 1, installed = 0, kept = 0;
 
     snprintf(members, sizeof(members), "%s.members", j->stage);
-    mkdir(j->stage, 0755);
-    if (!(f = fopen(members, "w"))) {
+    lp_mkdirs(j->stage);
+    if (!(f = fopen(members, "wb"))) {
         set_msg(j, "Cannot write to the mods folder.");
         ok = 0;
         goto done;
@@ -538,9 +530,12 @@ static int job_main(void *arg)
     fclose(f);
     /* no owners, no permissions from the archive; bsdtar itself also refuses
      * absolute paths and ".." (no -P) */
-    j->proc = run_bsdtar(j->bsdtar,
-                         "exec \"$0\" -xvf \"$1\" -C \"$2\" -T \"$3\" --no-same-owner --no-same-permissions 2>&1",
-                         p->archive, j->stage, members);
+    {
+        const char *const argv[] = { j->bsdtar, "-xvf", p->archive, "-C", j->stage, "-T", members,
+                                     "--no-same-owner", "--no-same-permissions", NULL };
+
+        j->proc = lp_spawn(argv, 0, LP_PIPE_ERR_TOO, NULL);
+    }
     if (!j->proc) {
         set_msg(j, "Cannot run the archive reader (bsdtar).");
         ok = 0;
@@ -579,7 +574,7 @@ static int job_main(void *arg)
         goto done;
     /* move into place, recording what was done */
     snprintf(line, sizeof(line), "%s/addons", j->mods);
-    mkdir(line, 0755);
+    lp_mkdirs(line);
     if (!(rec = fopen(j->list, "a"))) {
         set_msg(j, "Cannot write the add-on list.");
         ok = 0;
@@ -587,29 +582,27 @@ static int job_main(void *arg)
     }
     fprintf(rec, "# name=%s\n# archive=%s\n", p->name, p->archive);
     for (int i = 0; i < p->nfiles; i++) {
-        struct stat st;
-
         snprintf(src, sizeof(src), "%s/%s", j->stage, p->files[i].src);
         snprintf(dst, sizeof(dst), "%s/%s", j->mods, p->files[i].dst);
         if (p->files[i].exists && !j->replace) {
             kept++;
             continue;
         }
-        if (lstat(src, &st) != 0 || !S_ISREG(st.st_mode))
+        if (lp_path_kind(src) != LP_PATH_FILE)
             continue;           /* not extracted, or not a plain file */
         mkdirs_for(dst);
-        if (lstat(dst, &st) == 0) {
+        if (lp_path_kind(dst) != LP_PATH_MISSING) {
             snprintf(bak, sizeof(bak), "%s/addons/%s.backup/%s", j->mods, p->id, p->files[i].dst);
             mkdirs_for(bak);
-            if (rename(dst, bak) != 0)
+            if (lp_replace(dst, bak) != 0)
                 continue;
-            if (rename(src, dst) == 0) {
+            if (lp_replace(src, dst) == 0) {
                 fprintf(rec, "r %s\n", p->files[i].dst);
                 installed++;
             } else {
-                rename(bak, dst);
+                lp_replace(bak, dst);
             }
-        } else if (rename(src, dst) == 0) {
+        } else if (lp_replace(src, dst) == 0) {
             fprintf(rec, "+ %s\n", p->files[i].dst);
             installed++;
         }
@@ -620,7 +613,7 @@ static int job_main(void *arg)
     set_msg(j, line);
 done:
     remove_tree(j->stage);
-    unlink(members);
+    lp_remove(members);
     SDL_LockMutex(j->mu);
     j->st.finished = 1;
     j->st.ok = ok;
@@ -681,23 +674,21 @@ void addon_install_free(AddonJob *j)
 int addon_list_installed(const char *mods_dir, AddonInstalled *out, int max)
 {
     char dir[LP_PATH + 16], p[2400], line[2400];
-    DIR *d;
-    struct dirent *e;
-    int n = 0;
+    LpDirEnt *e;
+    int n = 0, ne;
 
     snprintf(dir, sizeof(dir), "%s/addons", mods_dir);
-    if (!(d = opendir(dir)))
-        return 0;
-    while ((e = readdir(d)) != NULL && n < max) {
-        size_t l = strlen(e->d_name);
+    ne = lp_list_dir_all(dir, &e);
+    for (int i = 0; i < ne && n < max; i++) {
+        size_t l = strlen(e[i].name);
         FILE *f;
 
-        if (l < 7 || strcmp(e->d_name + l - 6, ".files"))
+        if (l < 7 || strcmp(e[i].name + l - 6, ".files"))
             continue;
-        snprintf(out[n].id, sizeof(out[n].id), "%.*s", (int)(l - 6), e->d_name);
+        snprintf(out[n].id, sizeof(out[n].id), "%.*s", (int)(l - 6), e[i].name);
         snprintf(out[n].name, sizeof(out[n].name), "%s", out[n].id);
         out[n].files = 0;
-        snprintf(p, sizeof(p), "%s/%s", dir, e->d_name);
+        snprintf(p, sizeof(p), "%s/%s", dir, e[i].name);
         if ((f = fopen(p, "r")) != NULL) {
             while (fgets(line, sizeof(line), f)) {
                 line[strcspn(line, "\r\n")] = 0;
@@ -710,7 +701,7 @@ int addon_list_installed(const char *mods_dir, AddonInstalled *out, int max)
         }
         n++;
     }
-    closedir(d);
+    free(e);
     return n;
 }
 
@@ -726,7 +717,7 @@ static void prune_dirs(const char *mods_dir, const char *file)
         if (!s || (size_t)(s - d) <= base)
             break;
         *s = 0;
-        if (rmdir(d) != 0)
+        if (lp_rmdir(d) != 0)
             break;
     }
 }
@@ -747,11 +738,11 @@ int addon_remove(const char *mods_dir, const char *id, char *msg, size_t msgsize
         if ((line[0] != '+' && line[0] != 'r') || line[1] != ' ' || !path_safe(line + 2))
             continue;
         snprintf(path, sizeof(path), "%s/%s", mods_dir, line + 2);
-        if (unlink(path) == 0)
+        if (lp_remove(path) == 0)
             removed++;
         if (line[0] == 'r') {
             snprintf(bak, sizeof(bak), "%s/addons/%s.backup/%s", mods_dir, id, line + 2);
-            if (rename(bak, path) == 0)
+            if (lp_replace(bak, path) == 0)
                 restored++;
             prune_dirs(mods_dir, bak);
         } else {
@@ -759,11 +750,11 @@ int addon_remove(const char *mods_dir, const char *id, char *msg, size_t msgsize
         }
     }
     fclose(f);
-    unlink(list);
+    lp_remove(list);
     snprintf(path, sizeof(path), "%s/addons/%s.backup", mods_dir, id);
     remove_tree(path);
     snprintf(path, sizeof(path), "%s/addons", mods_dir);
-    rmdir(path);
+    lp_rmdir(path);
     snprintf(msg, msgsize, "Removed %d file%s%s.", removed, removed == 1 ? "" : "s",
              restored ? ", put your earlier files back" : "");
     return 0;

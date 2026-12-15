@@ -103,6 +103,15 @@ Needs a 64-bit Linux with OpenGL graphics. On NVIDIA laptops, also the 32-bit
 NVIDIA GL library (Pop!_OS/Ubuntu: `sudo apt install libnvidia-gl-<version>:i386`;
 the launcher tells you when it is missing).
 
+### Playing on Windows
+
+Episode I also runs on Windows 10 (1903 or newer) and 11. Download
+`Xenosaga-Trilogy-<version>-windows.zip`, unpack it and start `Xenosaga.exe`:
+the same launcher, with your own disc image. Settings and saves are in `user\`,
+mods in `mods\`, next to the program. Like the AppImage, the zip holds no game
+data. Episodes II and III are not on Windows yet.
+[windows/README.md](windows/README.md) says how it is built.
+
 ### Playing from RecompLauncher
 
 [RecompLauncher](https://recomplauncher.com) can install and update the port
@@ -396,6 +405,7 @@ launcher/        the launcher (C + SDL2, 32-bit like the games); addons.c: add-o
                  langpack.c: language packs (BPS patches applied to the disc's files)
 appimage/AppRun  the AppImage entry point
 recomplauncher.json  RecompLauncher setup (discs, saves, settings), packed into the AppImage
+windows/         the Windows zip: make_zip.sh, the launcher's manifest (windows/README.md)
 scripts/         update.sh, make_appimage.sh, check_no_game_data.{sh,py}, find_runs.c
 games.conf       which repository/branch each game comes from
 games/           the game worktrees (not tracked here)

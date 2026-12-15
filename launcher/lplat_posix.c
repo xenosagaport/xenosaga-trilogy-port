@@ -12,6 +12,7 @@
 #include <string.h>
 #include <strings.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
 #include <sys/types.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -164,7 +165,7 @@ LpProc *lp_spawn(const char *const argv[], int pipe_in, int pipe_out, const char
         signal(SIGPIPE, SIG_DFL);
         dup2(pipe_in ? pin[0] : nul, 0);
         dup2(pipe_out ? pout[1] : nul, 1);
-        dup2(err >= 0 ? err : nul, 2);
+        dup2(pipe_out == LP_PIPE_ERR_TOO ? 1 : err >= 0 ? err : nul, 2);
         for (int fd = 3; fd < 256; fd++)
             close(fd);
         execvp(argv[0], (char *const *)argv);
@@ -280,11 +281,21 @@ int lp_proc_running(LpProc *p)
     return !p->exited;
 }
 
-int lp_exec(const char *const argv[])
+int lp_exec(const char *const argv[], const char *log)
 {
+    (void)log;
     execvp(argv[0], (char *const *)argv);
     return -1;
 }
+
+uint64_t lp_free_bytes(const char *dir)
+{
+    struct statvfs v;
+
+    return statvfs(dir, &v) == 0 ? (uint64_t)v.f_bavail * v.f_frsize : 0;
+}
+
+void lp_bsdtar(char *out, size_t size) { snprintf(out, size, "bsdtar"); }
 
 static int cmp_ent(const void *a, const void *b)
 {
