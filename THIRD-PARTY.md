@@ -9,7 +9,8 @@
 | FFmpeg (ffmpeg, ffprobe) | Episode I first-run movie conversion, movie playback | GPL-3.0 (built with `--enable-gpl --enable-version3`, x264) |
 | libarchive (`bsdtar`) | reading and unpacking add-on packs (.zip, .7z) | BSD-2-Clause |
 | curl (with OpenSSL, nghttp2 and the other libraries it uses) | checking GitHub for new versions and downloading them (launcher Updates screen) | curl licence (MIT-style); OpenSSL: Apache-2.0 |
-| Noto Sans | the launcher's font | SIL Open Font License 1.1 |
+| Inter, Cormorant Garamond | the launcher's fonts (built into it) | SIL Open Font License 1.1 (`launcher/third_party/OFL-*.txt`) |
+| stb_truetype, stb_image (Sean Barrett) | the launcher's text and pictures (built into it) | public domain or MIT |
 
 Every bundled library with its exact distribution package, version and licence
 is listed in the AppImage at `usr/share/doc/xenosaga-pc/THIRD-PARTY-BUNDLED.txt`
@@ -20,6 +21,19 @@ upstream: https://ffmpeg.org, https://libarchive.org, https://libsdl.org).
 The GPL asks whoever distributes FFmpeg binaries to also offer the matching
 source: attach the FFmpeg source of the bundled version to a release, or point
 to it, when publishing (see README, Releasing).
+
+## In the Windows zip
+
+| Component | Used for | Licence |
+|---|---|---|
+| SDL2 (`SDL2.dll`, the project's own MinGW build) | window, input, audio of the launcher and the games | zlib |
+| FFmpeg (`ffmpeg.exe`, `ffprobe.exe`, win64 GPL build of BtbN/FFmpeg-Builds) | as above | GPL-3.0 |
+| mingw-w64 C runtime and winpthreads, GCC's libgcc (linked in) | runtime of the launcher and the games | public domain, ZPL-2.1 and MIT; GPL-3.0 with the GCC runtime exception |
+| Inter, Cormorant Garamond, stb_truetype, stb_image | as above | as above |
+
+Add-on packs are unpacked with Windows' own `tar.exe`. The licence texts are in
+the zip's `licenses\` folder; FFmpeg's source is at https://ffmpeg.org and
+https://github.com/BtbN/FFmpeg-Builds.
 
 ## Game code
 

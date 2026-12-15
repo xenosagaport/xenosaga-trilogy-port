@@ -42,7 +42,9 @@ int lp_writable_dir(const char *path);
 
 typedef struct LpProc LpProc;
 /* Starts argv[0] (searched on PATH); stdin / stdout become pipes when asked,
- * stderr is appended to err_log (or discarded when NULL). */
+ * stderr is appended to err_log (or discarded when NULL). With pipe_out =
+ * LP_PIPE_ERR_TOO the same pipe carries stderr as well (2>&1). */
+#define LP_PIPE_ERR_TOO 2
 LpProc *lp_spawn(const char *const argv[], int pipe_in, int pipe_out, const char *err_log);
 int lp_proc_write(LpProc *p, const void *data, size_t n);   /* 0 on a broken pipe */
 void lp_proc_close_in(LpProc *p);
@@ -50,9 +52,12 @@ int lp_proc_readline(LpProc *p, char *buf, size_t size);    /* 0 at the end */
 int lp_proc_wait(LpProc *p);                                /* exit code; frees p */
 void lp_proc_kill(LpProc *p);
 int lp_proc_running(LpProc *p);                             /* 0 once it has ended (lp_proc_wait still needed) */
-/* Runs the program in argv in place of the launcher (Windows: starts it and
- * waits); returns only on failure. */
-int lp_exec(const char *const argv[]);
+/* Runs the program in argv in place of the launcher (Windows: starts it, with
+ * its output in log, and waits; elsewhere AppRun keeps the log); returns only
+ * on failure. */
+int lp_exec(const char *const argv[], const char *log);
+uint64_t lp_free_bytes(const char *dir);            /* on its disk; 0 when the folder is not there */
+void lp_bsdtar(char *out, size_t size);             /* the system's bsdtar command */
 
 typedef struct LpDirEnt {
     char name[256];

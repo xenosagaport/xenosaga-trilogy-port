@@ -103,6 +103,15 @@ Needs a 64-bit Linux with OpenGL graphics. On NVIDIA laptops, also the 32-bit
 NVIDIA GL library (Pop!_OS/Ubuntu: `sudo apt install libnvidia-gl-<version>:i386`;
 the launcher tells you when it is missing).
 
+### Playing on Windows
+
+Episode I also runs on Windows 10 (1903 or newer) and 11. Download
+`Xenosaga-Trilogy-<version>-windows.zip`, unpack it and start `Xenosaga.exe`:
+the same launcher, with your own disc image. Settings and saves are in `user\`,
+mods in `mods\`, next to the program. Like the AppImage, the zip holds no game
+data. Episodes II and III are not on Windows yet.
+[windows/README.md](windows/README.md) says how it is built.
+
 ### Playing from RecompLauncher
 
 [RecompLauncher](https://recomplauncher.com) can install and update the port
@@ -125,9 +134,10 @@ Every button can be moved to another controller button, trigger or key, per
 episode, from the launcher:
 
 1. In the launcher, select the episode.
-2. Go to the **Controller** row. Left/Right changes the button icons the games
-   show (PlayStation, Xbox or Nintendo Switch).
-3. Press **A** (or Enter) on that row to open the **Controls** screen. It lists
+2. Open **Controls** on the start page. (The button icons the games show,
+   PlayStation, Xbox or Nintendo Switch, are under **Settings → Controller**:
+   Left/Right changes them, and **A** or Enter there opens Controls too.)
+3. The **Controls** screen lists
    the 16 PS2 buttons, each with what it does in that episode, its original
    PS2 button, and the controller button and keyboard key it is on now.
 4. Pick a cell (Left/Right switches between the controller and keyboard
@@ -205,9 +215,9 @@ before writing anything.
 
 ### Updates
 
-At the top right of the launcher's settings is the version you are using. When
-a newer one is out on GitHub it turns green ("New version 0.1.8"); press it
-for the **Updates** screen:
+At the top right of the launcher's start page, next to Quit, is the version
+you are using. When a newer one is out on GitHub it turns green ("Version 0.1.8
+is out"); press it for the **Updates** screen:
 
 - **Update to version …** downloads the new AppImage, checks it against the
   size and SHA-256 that GitHub lists for it, and then swaps it in for the
@@ -244,7 +254,7 @@ When you choose a language and press Launch, the launcher makes the translated
 game files from **your own disc**, once (a second or two), and keeps them in
 `~/.local/share/xenosaga-pc/game/lang/<ep>-<lang>/`.
 
-- Launcher → **Language**: Left/Right picks *English (original)* or one of the
+- Launcher → **Settings → Language & movies → Language**: Left/Right picks *English (original)* or one of the
   packs found for this episode and disc. It is remembered per episode.
 - Packs are looked for, in this order (the first pack of a language wins), in
   `~/.local/share/xenosaga-pc/lang/`, in a `lang/` folder next to the AppImage,
@@ -314,11 +324,11 @@ The ports live in the decompilation repositories (one per game); this
 repository holds the launcher, the packaging and the update script, and
 takes each game from a branch of its repository (`games.conf`).
 
-Requirements (Arch names): `gcc-multilib lib32-sdl2 ninja python python-pillow
-noto-fonts ffmpeg`, plus appimagetool and its `runtime-x86_64`
-(`APPIMAGETOOL=`, `RUNTIME=`). Each game's decomp must have its matching PS2
-build (`build/`), made from your own disc's SLUS/OVL files as its README
-explains; the PC build reads symbols from it.
+Requirements (Arch names): `gcc-multilib lib32-sdl2 ninja python ffmpeg`,
+plus appimagetool and its `runtime-x86_64` (`APPIMAGETOOL=`, `RUNTIME=`). Each
+game's decomp must have its matching PS2 build (`build/`), made from your own
+disc's SLUS/OVL files as its README explains; the PC build reads symbols from
+it.
 
 ```bash
 scripts/update.sh             # merge each game's branch, build both, pack the AppImage
@@ -395,6 +405,7 @@ launcher/        the launcher (C + SDL2, 32-bit like the games); addons.c: add-o
                  langpack.c: language packs (BPS patches applied to the disc's files)
 appimage/AppRun  the AppImage entry point
 recomplauncher.json  RecompLauncher setup (discs, saves, settings), packed into the AppImage
+windows/         the Windows zip: make_zip.sh, the launcher's manifest (windows/README.md)
 scripts/         update.sh, make_appimage.sh, check_no_game_data.{sh,py}, find_runs.c
 games.conf       which repository/branch each game comes from
 games/           the game worktrees (not tracked here)
@@ -403,7 +414,9 @@ docs/            GitHub description texts
 THIRD-PARTY.md   bundled software and licences
 ```
 
-The launcher's font is Noto Sans (SIL Open Font License).
+The launcher's fonts are Inter and Cormorant Garamond (SIL Open Font License,
+`launcher/third_party/OFL-*.txt`); it draws them with stb_truetype and decodes
+its key art with stb_image (both public domain / MIT).
 
 ## License
 

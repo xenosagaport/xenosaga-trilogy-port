@@ -15,7 +15,9 @@ build-pc/obj: src/, xmod/, the IOP sound driver):
   text     mostly printable (strings); allowed
   lib      in a distro library copied as is (lib32/, lib64/: glibc, libm, ffmpeg's
            codecs): standard tables the PS2 program also linked in (newlib's libm, codec
-           tables), not game data; listed, allowed
+           tables), not game data; listed, allowed. The same for a run found
+           word for word in a static library that is linked in: XENO_LIB_FILES
+           (colon-separated; windows/make_zip.sh names mingw-w64's C runtime)
   retail   anything else (copied data, an unknown file); the check fails
 Symbol names (from the binary's own symbol table) are listed for reference.
 Writes the full list to build/game-data-check.txt.
@@ -90,11 +92,17 @@ def classify(va, n, syms, game_syms, port_syms):
     return ('retail' if bad else 'decomp'), where
 
 
+def build_dirs():
+    """The PC builds whose objects count as decomp source: Linux, and the Windows one
+    (the same C, see windows/make_zip.sh) when it exists."""
+    return [d for ep in ('ep1', 'ep2', 'ep3') for b in ('build-pc', 'build-win')
+            if os.path.isdir(d := os.path.join(ROOT, 'games', ep, b))]
+
+
 def source_symbols():
     """Names defined by decomp source objects, and names defined by port code."""
     game, port = set(), set()
-    for ep in ('ep1', 'ep2', 'ep3'):
-        base = os.path.join(ROOT, 'games', ep, 'build-pc')
+    for base in build_dirs():
         for o in glob.glob(os.path.join(base, 'obj', '**', '*.o'), recursive=True) + \
                  glob.glob(os.path.join(base, 'iop_audio.o')):
             for line in run(['nm', '--defined-only', o]).splitlines():
@@ -135,8 +143,7 @@ def main():
     game_syms, port_syms = source_symbols()
     # bytes of the checked files that also occur in the decomp-source objects
     objs = []
-    for ep in ('ep1', 'ep2', 'ep3'):
-        base = os.path.join(ROOT, 'games', ep, 'build-pc')
+    for base in build_dirs():
         objs += glob.glob(os.path.join(base, 'obj', '**', '*.o'), recursive=True)
         objs += glob.glob(os.path.join(base, 'iop_audio.o'))
     covered = {}
@@ -173,6 +180,12 @@ def main():
         # around standard constants such as pi or a GIF tag)
         return sum(e - s0 for (s0, e) in edges if e - s0 > 24 and sum(1 for x in data[s0:e] if x) > 8)
 
+    static = [open(x, 'rb').read() for x in os.environ.get('XENO_LIB_FILES', '').split(':') if x]
+
+    def in_static_lib(f, a, b):
+        run = blobs.setdefault(f, open(f, 'rb').read())[a:b].strip(b'\0')
+        return any(run in x for x in static)
+
     layouts = {}
     totals = {'decomp': 0, 'text': 0, 'retail': 0, 'lib': 0}
     lines = []
@@ -192,8 +205,8 @@ def main():
         if cls != 'text':
             cls = 'decomp' if uncovered(f, off, off + n) == 0 else 'retail'
         lib = '/lib32/' in f or '/lib64/' in f
-        if lib and cls == 'retail':
-            cls = 'lib'         # distro library copied as is: a coincidence of standard constants
+        if cls == 'retail' and (lib or in_static_lib(f, off, off + n)):
+            cls = 'lib'         # a library's own table: a coincidence of standard constants
         totals[cls] += n
         lines.append(f'{cls:6} {n:7} {os.path.relpath(f, ROOT) if f.startswith(ROOT) else f}+{off:#x} {where}  '
                      f'<- {os.path.basename(os.path.dirname(os.path.dirname(os.path.dirname(rf))))}/'
@@ -204,7 +217,7 @@ def main():
         fh.write('\n'.join(lines) + '\n')
     print(f'game data check: {len(targets)} files; shared runs: retail {totals["retail"]} bytes, '
           f'decomp-source tables {totals["decomp"]} bytes, strings {totals["text"]} bytes, '
-          f'standard tables in distro libraries {totals["lib"]} bytes (list: {rep})')
+          f'standard tables in libraries {totals["lib"]} bytes (list: {rep})')
     bad = [l for l in lines if l.startswith('retail')]
     if bad:
         print('FAIL: bytes of the original programs that no public source spells out:')
