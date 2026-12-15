@@ -43,7 +43,7 @@ play.
 |---|---|---|
 | Xenosaga Episode I: Der Wille zur Macht | playable | 1 (SLUS-20469) |
 | Xenosaga Episode II: Jenseits von Gut und Böse | playable, in testing | 2 (SLUS-20892, SLUS-21133) |
-| Xenosaga Episode III: Also sprach Zarathustra | coming soon | 2 (SLUS-21389, SLUS-21417) |
+| Xenosaga Episode III: Also sprach Zarathustra | early port: story, fields and first battles | 2 (SLUS-21389, SLUS-21417) |
 
 Even the few pieces of the original programs the ports need (VU microcode) are
 read from your disc when a game starts, and checked against hashes; every
@@ -55,7 +55,30 @@ release is checked for game bytes before it is published (see
 - The games' code comes from the matching decompilations by OpokXeno:
   [xsg-i-decomp](https://github.com/OpokXeno/xsg-i-decomp) (Episode I),
   [xsg-ii-decomp](https://github.com/OpokXeno/xsg-ii-decomp) (Episode II),
-  [xsg-iii-decomp](https://github.com/OpokXeno/xsg-iii-decomp) (Episode III, in progress).
+  [xsg-iii-decomp](https://github.com/OpokXeno/xsg-iii-decomp) (Episode III).
+  Everyone who worked on them is listed under [Thanks to the decompilation contributors](#thanks-to-the-decompilation-contributors).
+- **[Piktrip](https://github.com/Piktrip)**: RecompLauncher support
+  ([#12](https://github.com/xenosagaport/xenosaga-trilogy-port/pull/12)), language
+  packs ([#9](https://github.com/xenosagaport/xenosaga-trilogy-port/pull/9),
+  [xenosaga-ep1-port#1](https://github.com/xenosagaport/xenosaga-ep1-port/pull/1)),
+  the German translation of Episode I
+  ([xenosaga-translations](https://github.com/Piktrip/xenosaga-translations)) and the
+  [agent2translate](https://github.com/Piktrip/agent2translate) tool behind it, and
+  helping other players in the issues.
+- Testing and bug reports:
+  **[michaeldubs](https://github.com/michaeldubs)** (Steam Deck testing, build after
+  build, until the Deck's graphics glitches were fixed,
+  [#3](https://github.com/xenosagaport/xenosaga-trilogy-port/issues/3)),
+  **[OsakaatNight](https://github.com/OsakaatNight)** (Steam Deck diagnostics,
+  [#6](https://github.com/xenosagaport/xenosaga-trilogy-port/issues/6),
+  [#7](https://github.com/xenosagaport/xenosaga-trilogy-port/issues/7)),
+  **[Dritzz80](https://github.com/Dritzz80)** (the movie hang after the prologue,
+  [#8](https://github.com/xenosagaport/xenosaga-trilogy-port/issues/8)).
+- Ideas that became features:
+  **[harrydubois191-netizen](https://github.com/harrydubois191-netizen)** (button
+  remapping, [#4](https://github.com/xenosagaport/xenosaga-trilogy-port/issues/4)),
+  **[Sizor90](https://github.com/Sizor90)** (translations,
+  [#2](https://github.com/xenosagaport/xenosaga-trilogy-port/issues/2)).
 - Third-party software in the AppImage: [THIRD-PARTY.md](THIRD-PARTY.md).
 - Xenosaga is a trademark of Bandai Namco Entertainment. This project is not
   affiliated with or endorsed by Bandai Namco or Monolith Soft.
@@ -83,11 +106,11 @@ the launcher tells you when it is missing).
 ### Playing from RecompLauncher
 
 [RecompLauncher](https://recomplauncher.com) can install and update the port
-for you. Each release carries a `recomplauncher.json`, so Episode I and
-Episode II each get their own tile there:
+for you (support added by [Piktrip](https://github.com/Piktrip)). Each release
+carries a `recomplauncher.json`, so each episode gets its own tile there:
 
-- Easy Setup asks for your own disc images (Episode I, or Episode II's two
-  discs) and checks their serials. No game data comes with the port.
+- Easy Setup asks for your own disc images (Episode I, or the two discs of
+  Episode II or III) and checks their serials. No game data comes with the port.
 - Play starts the episode straight away. The window above opens only when
   something still needs doing, like Episode I's first-time conversion.
 - The options (fullscreen, renderer, widescreen, internal resolution,
@@ -314,16 +337,10 @@ conflicts, resolve it in `games/<ep>` and run the script again.
 `scripts/make_appimage.sh --personal` also packs the Event Theatre previews,
 for your own machines only. Never publish a `-personal` AppImage.
 
-### Adding Episode III
+### Episode III
 
-1. Make its port branch build `build-pc/xenosaga` like the others, with the
-   same link glue changes (the `trilogy-ep2` commit "data-free link glue" shows
-   them: `pc/tools/link_glue.py`, `pc/configure.py`, `pc/src/pc_vu1.c`).
-2. Add its line to `games.conf` (`ep3 ...`).
-3. In `launcher/launcher.c`, set `available` to 1 in Episode III's `games[]`
-   entry (its disc names and boot files are already there).
-4. In `scripts/make_appimage.sh`, copy `games/ep3/build-pc/xenosaga` as
-   `usr/bin/xenosaga3`.
+Episode III is in `games.conf` (`ep3`, following `pc3-core`), packed as
+`usr/bin/xenosaga3`, and available in the launcher as an early port.
 
 ## Releasing on GitHub
 
@@ -424,7 +441,7 @@ repository's GitHub contributor list):
   [OpokXeno](https://github.com/OpokXeno),
   [jessicaboggia](https://github.com/jessicaboggia),
   [derwetterfrosch](https://github.com/derwetterfrosch)
-- **[xsg-iii-decomp](https://github.com/OpokXeno/xsg-iii-decomp)** (Episode III, in progress):
+- **[xsg-iii-decomp](https://github.com/OpokXeno/xsg-iii-decomp)** (Episode III):
   [mpetereit](https://github.com/mpetereit),
   [OpokXeno](https://github.com/OpokXeno)
 
