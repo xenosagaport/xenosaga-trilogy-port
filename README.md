@@ -13,6 +13,8 @@ PlayStation 2, with one launcher and one AppImage for the whole trilogy.
 > **Bring your own discs.** No game data is included. You need your own legally
 > obtained NTSC-U (USA) discs, as `.iso` images or as `.chd` files (made with
 > `chdman createdvd`, the compressed format MAME and many emulators use).
+> Some chdman versions use a lot of memory on large discs such as Episode I's;
+> if yours runs out, add `-hs 65536` to the command.
 
 ## A note from the author
 
