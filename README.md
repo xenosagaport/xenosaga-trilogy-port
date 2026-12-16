@@ -11,7 +11,8 @@ PlayStation 2, with one launcher and one AppImage for the whole trilogy.
 > themselves developed with AI assistance.
 >
 > **Bring your own discs.** No game data is included. You need your own legally
-> obtained NTSC-U (USA) discs, as `.iso` images.
+> obtained NTSC-U (USA) discs, as `.iso` images or as `.chd` files (made with
+> `chdman createdvd`, the compressed format MAME and many emulators use).
 
 ## A note from the author
 
@@ -172,7 +173,7 @@ alone; pick that save on its own to replace it. The one there now is moved to
 
 | What | Needed? |
 |---|---|
-| Your disc images (`.iso`, NTSC-U), chosen in the launcher | yes |
+| Your disc images (`.iso` or `.chd`, NTSC-U), chosen in the launcher | yes |
 | HD texture packs, upscaled movies, HD fonts, Event Theatre previews | optional add-ons |
 
 ### Add-ons (HD textures, movies, music, screens)

@@ -19,6 +19,7 @@
 #include <string.h>
 
 #include "launcher.h"
+#include "pc_disc.h"
 
 typedef struct Job {
     DiscFile f;
@@ -133,7 +134,7 @@ int conv_total(const Conv *c) { return c ? c->n : 0; }
 
 /* ---- running ---- */
 
-static int convert_stream(Conv *c, Job *j, FILE *iso)
+static int convert_stream(Conv *c, Job *j, PcDisc *iso)
 {
     const int stereo = j->f.kind == MEDIA_STREAM_STEREO;
     char part[LP_PATH + 8];
@@ -147,7 +148,7 @@ static int convert_stream(Conv *c, Job *j, FILE *iso)
 
     if (!(data = malloc(j->f.size)))
         return -1;
-    if (lp_fseek(iso, (long long)j->f.offset, SEEK_SET) != 0 || fread(data, 1, j->f.size, iso) != j->f.size) {
+    if (pc_disc_pread(iso, data, j->f.size, j->f.offset) != (long long)j->f.size) {
         free(data);
         return -1;
     }
@@ -221,7 +222,7 @@ static int convert_stream(Conv *c, Job *j, FILE *iso)
 }
 
 /* Copies the PS2 sound sub-stream (private stream 1, xx Ax 00 00 headers) of the PSS to out. */
-static long demux_audio(FILE *iso, uint64_t start, uint32_t size, FILE *out)
+static long demux_audio(PcDisc *iso, uint64_t start, uint32_t size, FILE *out)
 {
     enum { BUF = 1 << 20 };
     uint8_t *buf = malloc(BUF + 65600);
@@ -238,7 +239,7 @@ static long demux_audio(FILE *iso, uint64_t start, uint32_t size, FILE *out)
             memmove(buf, buf + at, len - at);
             len -= at;
             at = 0;
-            if (lp_fseek(iso, (long long)pos, SEEK_SET) != 0 || fread(buf + len, 1, k, iso) != k)
+            if (pc_disc_pread(iso, buf + len, k, pos) != (long long)k)
                 break;
             pos += k;
             len += k;
@@ -283,9 +284,9 @@ static long demux_audio(FILE *iso, uint64_t start, uint32_t size, FILE *out)
     return n;
 }
 
-static int convert_movie(Conv *c, Job *j, FILE *iso)
+static int convert_movie(Conv *c, Job *j, PcDisc *iso)
 {
-    char part[LP_PATH + 8], ads[LP_PATH + 8], input[LP_PATH + 96], line[256];
+    char part[LP_PATH + 8], ads[LP_PATH + 8], movie[LP_PATH + 12] = "", input[LP_PATH + 96], line[256];
     const char *argv[48];
     int a = 0, rc;
     long alen;
@@ -304,8 +305,35 @@ static int convert_movie(Conv *c, Job *j, FILE *iso)
         alen = demux_audio(iso, j->f.offset, j->f.size, af);
         fclose(af);
     }
-    snprintf(input, sizeof(input), "subfile,,start,%llu,end,%llu,,:%s", (unsigned long long)j->f.offset,
-             (unsigned long long)(j->f.offset + j->f.size), c->iso);
+    if (pc_disc_is_chd(iso)) {
+        /* ffmpeg cannot read a .chd: the movie goes to a file of its own first */
+        FILE *mf;
+        uint64_t at = j->f.offset, left = j->f.size;
+
+        snprintf(movie, sizeof(movie), "%s.pss.part", j->out);
+        if (!(mf = fopen(movie, "wb"))) {
+            lp_remove(ads);
+            return -1;
+        }
+        while (left) {
+            uint8_t chunk[1 << 16];
+            size_t k = left < sizeof(chunk) ? (size_t)left : sizeof(chunk);
+
+            if (pc_disc_pread(iso, chunk, k, at) != (long long)k || fwrite(chunk, 1, k, mf) != k)
+                break;
+            at += k;
+            left -= k;
+        }
+        if (fclose(mf) != 0 || left) {
+            lp_remove(movie);
+            lp_remove(ads);
+            return -1;
+        }
+        snprintf(input, sizeof(input), "%s", movie);
+    } else {
+        snprintf(input, sizeof(input), "subfile,,start,%llu,end,%llu,,:%s", (unsigned long long)j->f.offset,
+                 (unsigned long long)(j->f.offset + j->f.size), c->iso);
+    }
     argv[a++] = c->ffmpeg;
     argv[a++] = "-nostdin";
     argv[a++] = "-hide_banner";
@@ -356,6 +384,8 @@ static int convert_movie(Conv *c, Job *j, FILE *iso)
     argv[a] = NULL;
     if (!(p = lp_spawn(argv, 0, 1, c->log[0] ? c->log : NULL))) {
         lp_remove(ads);
+        if (movie[0])
+            lp_remove(movie);
         return -1;
     }
     while (lp_proc_readline(p, line, sizeof(line))) {
@@ -373,6 +403,8 @@ static int convert_movie(Conv *c, Job *j, FILE *iso)
     }
     rc = lp_proc_wait(p);
     lp_remove(ads);
+    if (movie[0])
+        lp_remove(movie);
     if (rc != 0 || SDL_AtomicGet(&c->cancel)) {
         lp_remove(part);
         return -1;
@@ -383,7 +415,7 @@ static int convert_movie(Conv *c, Job *j, FILE *iso)
 static int worker(void *arg)
 {
     Conv *c = arg;
-    FILE *iso = fopen(c->iso, "rb");
+    PcDisc *iso = pc_disc_open(c->iso);
 
     if (!iso)
         return 0;
@@ -416,7 +448,7 @@ static int worker(void *arg)
             }
         }
     }
-    fclose(iso);
+    pc_disc_close(iso);
     return 0;
 }
 

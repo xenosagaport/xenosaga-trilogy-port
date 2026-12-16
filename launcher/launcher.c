@@ -10,7 +10,7 @@
  * starts the game with them as environment variables. Gamepad (SDL game
  * controller), keyboard and mouse all work everywhere.
  *
- *   xenosaga-launcher [--auto] [--game=ep1|ep2|ep3] [disc.iso...] [-- game command...]
+ *   xenosaga-launcher [--auto] [--game=ep1|ep2|ep3] [disc.iso|disc.chd...] [-- game command...]
  *
  * --auto starts the last-played game at once with the saved settings when
  * nothing needs doing. The games are xenosaga1 / xenosaga2 next to the launcher
@@ -31,6 +31,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <time.h>
 #ifndef _WIN32
 #include <unistd.h>
@@ -867,12 +868,17 @@ static const char *base_name(const char *p)
     return b;
 }
 
+static int has_ext(const char *name, const char *ext)
+{
+    size_t n = strlen(name), e = strlen(ext);
+
+    return n > e && strcasecmp(name + n - e, ext) == 0;
+}
+
+/* A disc image: .iso, or .chd (MAME compressed, chdman createdvd/createcd) */
 static int has_iso_ext(const char *name)
 {
-    size_t n = strlen(name);
-
-    return n > 4 && (name[n - 4] == '.') && tolower((unsigned char)name[n - 3]) == 'i' &&
-           tolower((unsigned char)name[n - 2]) == 's' && tolower((unsigned char)name[n - 1]) == 'o';
+    return has_ext(name, ".iso") || has_ext(name, ".chd");
 }
 
 static char cands[8][LP_PATH];
@@ -888,7 +894,8 @@ static void scan_dir(const char *dir, int depth)
         snprintf(path, sizeof(path), "%s%c%s", dir, LP_SEP, e[i].name);
         if (e[i].is_dir && depth > 0)
             scan_dir(path, depth - 1);
-        else if (!e[i].is_dir && has_iso_ext(e[i].name) && lp_filesize(path) > (1LL << 30)) {
+        else if (!e[i].is_dir && has_iso_ext(e[i].name) &&
+                 lp_filesize(path) > (has_ext(e[i].name, ".chd") ? (256LL << 20) : (1LL << 30))) {
             int dup = 0;
 
             for (int k = 0; k < ncands; k++)
@@ -921,7 +928,7 @@ static void scan_discs(void)
     }
 }
 
-/* The file browser; returns 1 with path set when an .iso was picked. */
+/* The file browser; returns 1 with path set when an .iso or .chd was picked. */
 static int browse_archives;     /* the browser picks an add-on (.zip/.7z) instead of a disc */
 static int browse_cards;        /* ... or a PCSX2 memory card (file or folder) or a .psu save */
 static char browse_start[LP_PATH];
@@ -1010,7 +1017,7 @@ reload:
                                  "or a single exported save (.psu)."
                   : browse_archives ? "Pick an add-on pack: HD textures, movies, music or screens in a .zip or .7z. "
                                     "Folders, .zip and .7z files are shown."
-                                  : "Pick the .iso of your own disc. Folders and .iso files are shown.");
+                                  : "Pick the .iso or .chd of your own disc. Folders, .iso and .chd files are shown.");
         if (!places) {
             fill(920, 330, 300, 46, sel == n ? (Col){ 40, 70, 120, 200 } : (Col){ 30, 38, 60, 255 });
             text(1070, 340, 22, 0, C_TEXT, CENTER, "Places\xe2\x80\xa6");
@@ -1118,7 +1125,7 @@ static const char *disc_hint(void)
 {
     static char h[300];
 
-    snprintf(h, sizeof(h), "Xenosaga %s runs from an image (.iso) of your own disc%s: %s. It is remembered for next time.",
+    snprintf(h, sizeof(h), "Xenosaga %s runs from an image (.iso or .chd) of your own disc%s: %s. It is remembered for next time.",
              GI.title, GI.discs > 1 ? "s" : "", GI.name[disc_slot]);
     return h;
 }
@@ -1144,7 +1151,7 @@ static int choose_disc(const char *why)
                   disc_hint());
         for (int i = 0; i < n; i++) {
             float y = 240 + i * 56;
-            const char *label = i < ncands ? base_name(cands[i]) : i == ncands ? "Browse for the .iso\xe2\x80\xa6" : "Back";
+            const char *label = i < ncands ? base_name(cands[i]) : i == ncands ? "Browse for the .iso or .chd\xe2\x80\xa6" : "Back";
 
             if (i == sel)
                 fill(64, y - 6, 820, 52, (Col){ 40, 70, 120, 200 });
@@ -3915,7 +3922,7 @@ int main(int argc, char **argv)
             iso_arg[n_iso++] = argv[i];
         }
     }
-    /* .iso files on the command line (both of Episode II's discs, say): each is
+    /* .iso/.chd files on the command line (both of Episode II's discs, say): each is
      * the disc it is, of whichever game */
     for (int a = 0; a < n_iso; a++)
         for (int g = 0; g < 3; g++)

@@ -19,5 +19,9 @@ LIBS=($(PKG_CONFIG_PATH=/usr/lib32/pkgconfig pkg-config --libs sdl2) -lm -lpthre
 if [ ! -f "$OUT/font_atlas.h" ] || [ mkfont.py -nt "$OUT/font_atlas.h" ]; then
     python3 mkfont.py "$FONT" "$FONT_BOLD" "$OUT/font_atlas.h" 64
 fi
-"${CC:-gcc}" "${CFLAGS[@]}" -I"$OUT" -I. -o "$OUT/xenosaga-launcher" launcher.c disc.c langpack.c convert.c addons.c mcimport.c update.c lplat_posix.c "${LIBS[@]}"
+# libchdr (../third_party/libchdr, BSD-3-Clause) reads .chd disc images through pc_disc.c
+if [ ! -f "$OUT/libchdr.o" ] || [ ../third_party/libchdr/unity.c -nt "$OUT/libchdr.o" ]; then
+    "${CC:-gcc}" -m32 -O2 -w -std=gnu11 -D_FILE_OFFSET_BITS=64 -c ../third_party/libchdr/unity.c -o "$OUT/libchdr.o"
+fi
+"${CC:-gcc}" "${CFLAGS[@]}" -DPC_DISC_NO_THREADS -I"$OUT" -I. -o "$OUT/xenosaga-launcher" launcher.c disc.c pc_disc.c langpack.c convert.c addons.c mcimport.c update.c lplat_posix.c "$OUT/libchdr.o" "${LIBS[@]}"
 echo "$OUT/xenosaga-launcher"

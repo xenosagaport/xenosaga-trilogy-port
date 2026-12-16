@@ -1,5 +1,6 @@
 /*
- * The launcher's disc image reader: plain ISO 9660 (both layers of the
+ * The launcher's disc image reader (an .iso, or a .chd through pc_disc.c):
+ * plain ISO 9660 (both layers of the
  * dual-layer disc) plus the game's own archive directories (XENOSAGA.n0, as
  * xglCdGetFilePosSub in src/main/xgl_cd.c reads them). The same logic as
  * pc/tools/pss2mp4.py and pc/tools/appimage/extract_disc.py, in C so the
@@ -11,6 +12,7 @@
 #include <strings.h>
 
 #include "launcher.h"
+#include "pc_disc.h"
 
 #define SECTOR 2048u
 
@@ -18,9 +20,7 @@ static uint32_t le32(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | 
 
 int disc_read(Disc *d, uint64_t offset, void *buf, size_t n)
 {
-    if (lp_fseek(d->f, (long long)offset, SEEK_SET) != 0)
-        return -1;
-    return fread(buf, 1, n, d->f) == n ? 0 : -1;
+    return pc_disc_pread(d->pd, buf, n, offset) == (long long)n ? 0 : -1;
 }
 
 /* One ISO 9660 directory record. */
@@ -96,12 +96,13 @@ int disc_open(Disc *d, const char *path, char *err, size_t errsize)
 
     memset(d, 0, sizeof(*d));
     snprintf(d->path, sizeof(d->path), "%s", path);
-    if (!(d->f = fopen(path, "rb"))) {
-        snprintf(err, errsize, "Cannot open this file.");
+    if (!(d->pd = pc_disc_open(path))) {
+        snprintf(err, errsize, pc_disc_path_is_chd(path) ? "Cannot read this .chd file (damaged, or made from another .chd?)."
+                                                         : "Cannot open this file.");
         return -1;
     }
     if (disc_read(d, 16 * SECTOR, pvd, SECTOR) != 0 || memcmp(pvd + 1, "CD001", 5) != 0) {
-        snprintf(err, errsize, "This is not a disc image (.iso).");
+        snprintf(err, errsize, "This is not a disc image (.iso or .chd).");
         disc_close(d);
         return -1;
     }
@@ -135,9 +136,8 @@ int disc_open(Disc *d, const char *path, char *err, size_t errsize)
 
 void disc_close(Disc *d)
 {
-    if (d->f)
-        fclose(d->f);
-    d->f = NULL;
+    pc_disc_close(d->pd);
+    d->pd = NULL;
 }
 
 static int copy_out(Disc *d, uint32_t lba, uint32_t size, const char *dest)

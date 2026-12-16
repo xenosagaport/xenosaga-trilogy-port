@@ -74,7 +74,7 @@ typedef struct DiscFile {
 } DiscFile;
 
 typedef struct Disc {
-    FILE *f;
+    struct PcDisc *pd;      /* pc_disc.c: an .iso or a .chd */
     char path[LP_PATH];
     int layers;
     uint32_t base[2], root[2], root_size[2];

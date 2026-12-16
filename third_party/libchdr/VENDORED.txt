@@ -1,0 +1,13 @@
+libchdr, vendored for reading .chd disc images (launcher/pc_disc.c).
+
+Upstream:  https://github.com/rtissera/libchdr
+Commit:    72db197125ab29f1ef3bec4066884ec0e10851c8 (2026-11-28)
+Licence:   BSD-3-Clause (LICENSE.txt); bundled decoders: LZMA SDK (public
+           domain, deps/lzma-26.02/LICENSE), miniz (MIT/Unlicense, see
+           miniz.h), zstd decompressor (BSD, see zstd.h).
+
+Kept: LICENSE.txt, README.md, unity.c, include/, src/*.c src/*.h, and the
+decoder sources under deps/. Left out: build files, tests, docs, contrib,
+the optional C++ FLAC backend and the LZMA assembly. Unmodified.
+Built as one unit (unity.c) by launcher/build.sh with -D_FILE_OFFSET_BITS=64,
+which a 32-bit build needs to open images over 2 GB.

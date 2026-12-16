@@ -6,4 +6,6 @@
 # never commit disc images or files from them
 *.iso
 *.ISO
+*.chd
+*.CHD
 *.bin
