@@ -104,6 +104,11 @@ fi
 cp /usr/share/licenses/noto-fonts/LICENSE "$APPDIR/usr/share/doc/xenosaga-pc/NotoSans-LICENSE.txt" 2>/dev/null || true
 cp /usr/share/licenses/libarchive/BSD-2-Clause.txt "$APPDIR/usr/share/doc/xenosaga-pc/libarchive-LICENSE.txt" 2>/dev/null || true
 cp /usr/share/licenses/curl/COPYING "$APPDIR/usr/share/doc/xenosaga-pc/curl-LICENSE.txt" 2>/dev/null || true
+# libchdr (built in, BSD-3-Clause) and its decoders: LZMA SDK (public domain),
+# zstd (BSD); miniz is under the Unlicense (no notice required)
+cp third_party/libchdr/LICENSE.txt "$APPDIR/usr/share/doc/xenosaga-pc/libchdr-LICENSE.txt"
+cp third_party/libchdr/deps/lzma-26.02/LICENSE "$APPDIR/usr/share/doc/xenosaga-pc/lzma-sdk-LICENSE.txt"
+cp /usr/share/licenses/zstd/LICENSE "$APPDIR/usr/share/doc/xenosaga-pc/zstd-LICENSE.txt" 2>/dev/null || true
 cp THIRD-PARTY.md "$APPDIR/usr/share/doc/xenosaga-pc/"
 # every bundled binary with the distribution package it came from, its version
 # and licence; the licence texts those packages use
