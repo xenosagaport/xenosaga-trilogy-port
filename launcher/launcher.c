@@ -1595,10 +1595,13 @@ static int choose_disc(const char *why)
         background();
         nhits = 0;
         header(GI.discs > 1 ? (disc_slot ? "Choose your disc 2 image" : "Choose your disc 1 image") : "Choose your disc image");
-        text_wrap(72, 160, 780, 22, C_DIM,
-                  disc_hint());
+        /* the list starts below the hint, which can take three lines */
+        float top = 160 + text_wrap(72, 160, 780, 22, C_DIM, disc_hint()) + 26;
+
+        if (top < 240)
+            top = 240;
         for (int i = 0; i < n; i++) {
-            float y = 240 + i * 56;
+            float y = top + i * 56;
             const char *label = i < ncands ? base_name(cands[i]) : i == ncands ? "Browse for the .iso or .chd\xe2\x80\xa6" : "Back";
 
             if (i == sel)
@@ -1607,9 +1610,9 @@ static int choose_disc(const char *why)
             hit(64, y - 6, 820, 52, i);
         }
         if (sel < ncands)
-            text_wrap(920, 240, 300, 19, C_DIM, cands[sel]);
+            text_wrap(920, top, 300, 19, C_DIM, cands[sel]);
         if (!ncands)
-            text_wrap(920, 240, 300, 20, C_DIM, "No matching disc image found in your home, Games, Downloads or Desktop folders.");
+            text_wrap(920, top, 300, 20, C_DIM, "No matching disc image found in your home, Games, Downloads or Desktop folders.");
         if (err[0])
             text_wrap(72, 600, 1100, 21, C_BAD, err);
         footer("Select", "Back", NULL);

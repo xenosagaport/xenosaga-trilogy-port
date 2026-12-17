@@ -16,6 +16,9 @@ build-pc/obj: src/, xmod/, the IOP sound driver):
   lib      in a distro library copied as is (lib32/, lib64/: glibc, libm, ffmpeg's
            codecs): standard tables the PS2 program also linked in (newlib's libm, codec
            tables), not game data; listed, allowed
+  count    a plain counting sequence (16- or 32-bit numbers that each go up or
+           down by the same step, such as a run of Unicode code points in a
+           font's character map); a coincidence, not game data; listed, allowed
   retail   anything else (copied data, an unknown file); the check fails
 Symbol names (from the binary's own symbol table) are listed for reference.
 Writes the full list to build/game-data-check.txt.
@@ -28,6 +31,20 @@ import sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 MIN_FAIL = 32
+
+
+def counting(data):
+    """True when data is a counting sequence: 16- or 32-bit numbers (either byte
+    order) with one constant, non-zero step, e.g. U+04E1, U+04E2, ... in a font."""
+    for width in (2, 4):
+        if len(data) % width or len(data) // width < 8:
+            continue
+        for order in ('big', 'little'):
+            v = [int.from_bytes(data[i:i + width], order) for i in range(0, len(data), width)]
+            step = v[1] - v[0]
+            if step and all(v[i + 1] - v[i] == step for i in range(len(v) - 1)):
+                return True
+    return False
 
 
 def run(cmd):
@@ -174,7 +191,7 @@ def main():
         return sum(e - s0 for (s0, e) in edges if e - s0 > 24 and sum(1 for x in data[s0:e] if x) > 8)
 
     layouts = {}
-    totals = {'decomp': 0, 'text': 0, 'retail': 0, 'lib': 0}
+    totals = {'decomp': 0, 'text': 0, 'retail': 0, 'lib': 0, 'count': 0}
     lines = []
     for line in out.splitlines():
         f, off, n, rf, roff, kind = line.rsplit(' ', 5)
@@ -191,6 +208,8 @@ def main():
                 _c, where = classify(va, n, syms, game_syms, port_syms)
         if cls != 'text':
             cls = 'decomp' if uncovered(f, off, off + n) == 0 else 'retail'
+        if cls == 'retail' and counting(blobs.setdefault(f, open(f, 'rb').read())[off:off + n]):
+            cls = 'count'       # e.g. code points in a bundled font's character map
         lib = '/lib32/' in f or '/lib64/' in f
         if lib and cls == 'retail':
             cls = 'lib'         # distro library copied as is: a coincidence of standard constants
@@ -204,7 +223,8 @@ def main():
         fh.write('\n'.join(lines) + '\n')
     print(f'game data check: {len(targets)} files; shared runs: retail {totals["retail"]} bytes, '
           f'decomp-source tables {totals["decomp"]} bytes, strings {totals["text"]} bytes, '
-          f'standard tables in distro libraries {totals["lib"]} bytes (list: {rep})')
+          f'standard tables in distro libraries {totals["lib"]} bytes, counting sequences {totals["count"]} bytes '
+          f'(list: {rep})')
     bad = [l for l in lines if l.startswith('retail')]
     if bad:
         print('FAIL: bytes of the original programs that no public source spells out:')
