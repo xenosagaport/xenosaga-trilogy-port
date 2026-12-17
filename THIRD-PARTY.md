@@ -10,7 +10,8 @@
 | libarchive (`bsdtar`) | reading and unpacking add-on packs (.zip, .7z) | BSD-2-Clause |
 | libchdr (with its LZMA, zlib (miniz) and zstd decoders), built into the launcher and the games | reading `.chd` disc images | BSD-3-Clause (LZMA SDK: public domain; miniz: MIT; zstd: BSD) |
 | curl (with OpenSSL, nghttp2 and the other libraries it uses) | checking GitHub for new versions and downloading them (launcher Updates screen) | curl licence (MIT-style); OpenSSL: Apache-2.0 |
-| Noto Sans | the launcher's font | SIL Open Font License 1.1 |
+| Inter, Cormorant Garamond | the launcher's fonts (built into it) | SIL Open Font License 1.1 (`launcher/third_party/OFL-*.txt`) |
+| stb_truetype, stb_image (Sean Barrett) | the launcher's text and pictures (built into it) | public domain or MIT |
 
 Every bundled library with its exact distribution package, version and licence
 is listed in the AppImage at `usr/share/doc/xenosaga-pc/THIRD-PARTY-BUNDLED.txt`
