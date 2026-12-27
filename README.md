@@ -33,8 +33,8 @@ for others to enjoy; it isn't meant to replace any other porting effort.
   on them until I'm happy with the result.
 - **Windows** is planned for later, but feel free to try a Windows port
   yourself with what's here.
-- **Episode II** reached a playable state thanks to the work on Episode I,
-  though it still has several known issues.
+- **Episodes II and III** can now be played through to the ending, thanks to
+  the work on Episode I, though they are still in testing and have known issues.
 
 Highlights: native widescreen (16:9, showing more of the scene rather than
 stretching it), difficulty options, an Event Theatre to rewatch cutscenes,
@@ -45,8 +45,8 @@ play.
 | Game | Status | Discs |
 |---|---|---|
 | Xenosaga Episode I: Der Wille zur Macht | playable | 1 (SLUS-20469) |
-| Xenosaga Episode II: Jenseits von Gut und Böse | playable, in testing | 2 (SLUS-20892, SLUS-21133) |
-| Xenosaga Episode III: Also sprach Zarathustra | early port: story, fields and first battles | 2 (SLUS-21389, SLUS-21417) |
+| Xenosaga Episode II: Jenseits von Gut und Böse | playable to the ending, in testing | 2 (SLUS-20892, SLUS-21133) |
+| Xenosaga Episode III: Also sprach Zarathustra | playable to the ending, in testing | 2 (SLUS-21389, SLUS-21417) |
 
 Even the few pieces of the original programs the ports need (VU microcode) are
 read from your disc when a game starts, and checked against hashes; every
@@ -344,7 +344,7 @@ for your own machines only. Never publish a `-personal` AppImage.
 ### Episode III
 
 Episode III is in `games.conf` (`ep3`, following `pc3-core`), packed as
-`usr/bin/xenosaga3`, and available in the launcher as an early port.
+`usr/bin/xenosaga3`, and available in the launcher (marked "In testing").
 
 ## Releasing on GitHub
 

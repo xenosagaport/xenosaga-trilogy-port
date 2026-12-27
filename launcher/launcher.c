@@ -2,7 +2,7 @@
  * Xenosaga trilogy PC ports: the settings launcher.
  *
  * One launcher for every episode: a game picker (Episode I, Episode II,
- * Episode III, still an early port), the disc image(s) of each game (remembered per
+ * Episode III, still in testing), the disc image(s) of each game (remembered per
  * game), and the options. For Episode I it also finds the disc image,
  * copies the few loose files the game opens by name, converts the disc's
  * movies and streams into mods/Original once (convert.c), and shows the
@@ -1991,7 +1991,7 @@ static const char *row_help(int r)
     case R_GAME:
         return "Choose the episode. Each one keeps its own disc images and options; all of them share "
                "memory card 1, like a real PS2, and keep their own autosaves."
-               " Episode III is an early port: the story, fields and first battles play, but expect bugs.";
+               " Episode III is new: it plays through to the ending, but expect bugs.";
     case R_RENDERER:
         return G.gl ? "OpenGL draws on the graphics card: sharp at high resolutions and fast. Recommended."
                     : "Software draws on the processor, exactly like the PS2 at its own resolution. "
@@ -2582,7 +2582,7 @@ static int options(void)
                 chip(&cx, y, C_WARN, "Port in the works", NULL);
             } else {
                 if (view == 2)
-                    chip(&cx, y, C_WARN, "Early port", NULL);
+                    chip(&cx, y, C_WARN, "In testing", NULL);
                 if (need_disc)
                     chip(&cx, y, C_WARN, GI.discs > 1 ? "Disc 1 missing" : "Disc missing", NULL);
                 else
@@ -2643,7 +2643,7 @@ static int options(void)
             text(ROW_X, y, 16, 0, C_DIM, LEFT, v);
             if (view == 2) {
                 y += 24;
-                text(ROW_X, y, 16, 0, C_WARN, LEFT, "Early port: the story, fields and first battles play, but expect bugs.");
+                text(ROW_X, y, 16, 0, C_WARN, LEFT, "In testing: it plays through to the ending, but expect bugs.");
             }
             if (set.up_play[0] && !updates_off()) {
                 char pv[64];
