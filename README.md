@@ -99,8 +99,11 @@ release is checked for game bytes before it is published (see
 4. Launch. Gamepad, keyboard and mouse all work in the launcher.
 5. Controls: see [Remapping controls](#remapping-controls) below.
 
-The first time Episode I is launched, the launcher converts its movies and
-streamed music into `mods/ep1/Original` (about 2 minutes and 6 GB), once.
+The first time Episode I is launched, the launcher converts its streamed music
+and voices into `mods/ep1/Original`, once. The movies play straight from the
+disc image. To copy them into the mods folder too (about 5.7 GB, needed only for
+replacing them with your own upscaled movies), choose **Settings → Language &
+movies → Movies → Copy to the mods folder**.
 
 Needs a 64-bit Linux with OpenGL graphics. On NVIDIA laptops, also the 32-bit
 NVIDIA GL library (Pop!_OS/Ubuntu: `sudo apt install libnvidia-gl-<version>:i386`;

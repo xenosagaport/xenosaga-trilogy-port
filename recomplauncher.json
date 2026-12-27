@@ -145,7 +145,7 @@
         { "label": "Copy to the mods folder", "set": { "ep1.movies": "copy" } },
         { "label": "From the disc", "set": { "ep1.movies": "disc" } }
       ],
-      "defaults": { "ep1.movies": "copy" }
+      "defaults": { "ep1.movies": "disc" }
     },
     {
       "id": "ep2-renderer",

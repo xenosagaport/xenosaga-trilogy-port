@@ -64,6 +64,7 @@ typedef struct GameSet {
 typedef struct Settings {
     int game;                   /* 0 = Episode I, 1 = Episode II (2 = III, not yet) */
     int fullscreen;
+    int movies_opt;             /* trilogy.ini has the opt-in movie copy (0.1.11 on): "copy" there was chosen */
     /* updates.ini (its own file: older versions rewrite trilogy.ini without these) */
     int up_check;               /* look for a new version when the launcher opens */
     int up_tests;               /* list the Steam Deck test versions too */
@@ -136,6 +137,8 @@ static void setting(const char *k, const char *v)
             g->scale = atoi(v);
         else if (!strcmp(k, "movies"))
             g->movies_disc = !strcmp(v, "disc");
+        else if (!strcmp(k, "movies_opt"))
+            set.movies_opt = 1;
         else if (!strcmp(k, "lang")) {
             if (langpack_valid_code(v))
                 strcpy(g->lang, v);
@@ -185,6 +188,7 @@ static void load_settings(void)
         set.g[i].widescreen = 1;
         set.g[i].scale = 0;     /* chosen from the display below */
     }
+    set.g[0].movies_disc = 1;   /* Episode I: copying the movies (5.7 GB) is opt-in */
     if (read_ini(conf_file, NULL))
         return;
     /* first run of the trilogy launcher: take over the Episode I launcher's
@@ -273,7 +277,8 @@ static void save_settings(void)
                 g->gl ? "gl" : "software", games[i].id, g->widescreen, games[i].id, g->scale, games[i].id,
                 g->disc[0], games[i].id, g->disc[1]);
         if (i == 0)
-            fprintf(f, "%s.movies=%s\n", games[i].id, g->movies_disc ? "disc" : "copy");
+            fprintf(f, "%s.movies=%s\n%s.movies_opt=1\n", games[i].id, g->movies_disc ? "disc" : "copy",
+                    games[i].id);
         fprintf(f, "%s.lang=%s\n", games[i].id, g->lang);
     }
     fclose(f);
@@ -2000,8 +2005,8 @@ static const char *row_help(int r)
         return G.movies_disc
                    ? "Nothing is copied: the game plays the movies from the disc image. Movies copied "
                      "before stay in mods/Original/movies until you delete them."
-                   : "Copies the disc's movies to the mods folder once (about 5.7 GB). \"From the disc\" "
-                     "skips that to save space.";
+                   : "Copies the disc's movies to the mods folder once (about 5.7 GB), so you can replace "
+                     "them with upscaled ones. \"From the disc\" (the default) skips that to save space.";
     case R_DISPLAY:
         return "Fullscreen fills the screen. In the game, F11 or Alt+Enter switches between the two.";
     case R_WIDE:
@@ -4649,6 +4654,16 @@ int main(int argc, char **argv)
     paths();
     load_settings();
     migrate();
+    /* Up to 0.1.10 "copy" was the default and every trilogy.ini says so. Where
+     * no movie was copied yet, take the new default: play them from the disc.
+     * Not under RecompLauncher: it writes its own choice (its default is "disc" too). */
+    if (!set.movies_opt && !set.g[0].movies_disc && !updates_off()) {
+        char mv[LP_PATH];
+
+        snprintf(mv, sizeof(mv), "%s%cep1%cOriginal%cmovies", mods_root, LP_SEP, LP_SEP, LP_SEP);
+        if (!dir_has_files(mv))
+            set.g[0].movies_disc = 1;
+    }
     {
         const char *b = getenv("XENO_BSDTAR");
 
