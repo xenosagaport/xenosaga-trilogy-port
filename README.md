@@ -109,6 +109,11 @@ Needs a 64-bit Linux with OpenGL graphics. On NVIDIA laptops, also the 32-bit
 NVIDIA GL library (Pop!_OS/Ubuntu: `sudo apt install libnvidia-gl-<version>:i386`;
 the launcher tells you when it is missing).
 
+On an older or laptop graphics card (a GTX 1050 Ti, say), Episode II at the
+1080p default (3x) can keep the card fully busy. With Episode II picked, choose
+**Settings → Graphics → Internal resolution → 2x**: it draws less than half
+as many pixels, and the picture gets a bit softer.
+
 ### Playing from RecompLauncher
 
 [RecompLauncher](https://recomplauncher.com) can install and update the port
