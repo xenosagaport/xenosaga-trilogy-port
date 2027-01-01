@@ -19,8 +19,7 @@ Native Linux port of the Xenosaga trilogy (PS2), built from the OpokXeno decompi
 ```
 Xenosaga Trilogy Port <version>
 
-One AppImage with the launcher, Xenosaga Episode I and Episode II (Episode III:
-coming soon).
+One AppImage with the launcher, Xenosaga Episode I, Episode II and Episode III.
 
 You need your own legally obtained NTSC-U discs, as .iso images. This release
 contains no game data: the parts of the game program the port needs are read
@@ -41,8 +40,8 @@ FFmpeg source for the bundled version: <link>
 
 ## README intro (already at the top of README.md)
 
-> **Xenosaga Trilogy Port** is a native Linux port of Xenosaga Episode I and II
-> (Episode III coming soon) with one launcher and one AppImage.
+> **Xenosaga Trilogy Port** is a native Linux port of Xenosaga Episode I, II
+> and III with one launcher and one AppImage.
 >
 > **Built with AI.** The port, the launcher and the tools in this project were
 > written with AI assistance (Claude, by Anthropic, through Claude Code), on top

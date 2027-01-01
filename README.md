@@ -322,7 +322,10 @@ empty in both ports (the 8 MB card 1 holds every episode's saves).
 
 ## Building
 
-The ports live in the decompilation repositories (one per game); this
+The source of each port is public:
+[Episode I](https://github.com/xenosagaport/xenosaga-ep1-port),
+[Episode II](https://github.com/xenosagaport/xenosaga-ep2-port) and
+[Episode III](https://github.com/xenosagaport/xenosaga-ep3-port). This
 repository holds the launcher, the packaging and the update script, and
 takes each game from a branch of its repository (`games.conf`).
 
@@ -333,14 +336,14 @@ disc's SLUS/OVL files as its README explains; the PC build reads symbols from
 it.
 
 ```bash
-scripts/update.sh             # merge each game's branch, build both, pack the AppImage
+scripts/update.sh             # merge each game's branch, build them, pack the AppImage
 scripts/update.sh --no-merge  # rebuild and pack what games/ holds now
 scripts/update.sh ep2         # only refresh Episode II (Episode I is packed as built)
 DEST=~/Games scripts/update.sh   # also copy the AppImage there
 ```
 
-`games/ep1` and `games/ep2` are git worktrees of the game repositories on
-branches `trilogy-ep1` / `trilogy-ep2`. Those branches follow the port branches
+`games/ep1`, `games/ep2` and `games/ep3` are git worktrees of the game
+repositories on branches `trilogy-ep1`, `trilogy-ep2` and `trilogy-ep3`. Those branches follow the port branches
 named in `games.conf` and add what the trilogy needs (the data-free link glue,
 `XENO_MOD_OPTIONS`). `update.sh` merges the port branch into them, so working
 on a port as usual and running `scripts/update.sh` is all it takes. If a merge
@@ -424,14 +427,16 @@ its key art with stb_image (both public domain / MIT).
 The code written for this project (the launcher, the scripts, the AppImage
 files) is free software: you can redistribute it and/or modify it under the
 terms of the **GNU General Public License, version 3 or (at your option) any
-later version**. See [LICENSE](LICENSE). Copyright (C) 2026 xenosagaport.
+later version**. See [LICENSE](LICENSE). Copyright (C) 2026-2027 xenosagaport.
 
 Not covered by this licence:
 
-- The decompiled game code in the Episode I/II ports comes from the OpokXeno
+- The decompiled game code in the three ports comes from the OpokXeno
   decompilations, which have no licence file of their own; it remains its
   authors'. Only the PC port's own additions on top of it are GPL-3.0 (see
-  [xenosaga-ep1-port](https://github.com/xenosagaport/xenosaga-ep1-port)).
+  [xenosaga-ep1-port](https://github.com/xenosagaport/xenosaga-ep1-port),
+  [xenosaga-ep2-port](https://github.com/xenosagaport/xenosaga-ep2-port) and
+  [xenosaga-ep3-port](https://github.com/xenosagaport/xenosaga-ep3-port)).
 - Bundled third-party software and fonts keep their own licences
   ([THIRD-PARTY.md](THIRD-PARTY.md)).
 - Xenosaga itself, its game data and its trademarks belong to their owners.
