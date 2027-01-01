@@ -105,14 +105,14 @@ disc image. To copy them into the mods folder too (about 5.7 GB, needed only for
 replacing them with your own upscaled movies), choose **Settings → Language &
 movies → Movies → Copy to the mods folder**.
 
-Needs a 64-bit Linux with OpenGL graphics. On NVIDIA laptops, also the 32-bit
-NVIDIA GL library (Pop!_OS/Ubuntu: `sudo apt install libnvidia-gl-<version>:i386`;
-the launcher tells you when it is missing).
+Needs a 64-bit Linux with OpenGL graphics. Nothing 32-bit has to be installed:
+since 0.2.0 the games are 64-bit programs (versions up to 0.1.12 also needed
+NVIDIA's 32-bit GL library).
 
-On an older or laptop graphics card (a GTX 1050 Ti, say), Episode II at the
-1080p default (3x) can keep the card fully busy. With Episode II picked, choose
-**Settings → Graphics → Internal resolution → 2x**: it draws less than half
-as many pixels, and the picture gets a bit softer.
+On an older or laptop graphics card, if Episode II still keeps the card too
+busy at the 1080p default (3x), pick Episode II and choose **Settings →
+Graphics → Internal resolution → 2x**: it draws less than half as many pixels,
+and the picture gets a bit softer.
 
 ### Playing from RecompLauncher
 
@@ -326,7 +326,7 @@ The ports live in the decompilation repositories (one per game); this
 repository holds the launcher, the packaging and the update script, and
 takes each game from a branch of its repository (`games.conf`).
 
-Requirements (Arch names): `gcc-multilib lib32-sdl2 ninja python ffmpeg`,
+Requirements (Arch names): `gcc-multilib sdl2 ninja python ffmpeg`,
 plus appimagetool and its `runtime-x86_64` (`APPIMAGETOOL=`, `RUNTIME=`). Each
 game's decomp must have its matching PS2 build (`build/`), made from your own
 disc's SLUS/OVL files as its README explains; the PC build reads symbols from
@@ -403,7 +403,7 @@ decompilation repositories publish.
 ## Layout
 
 ```
-launcher/        the launcher (C + SDL2, 32-bit like the games); addons.c: add-on installer;
+launcher/        the launcher (C + SDL2, 64-bit like the games); addons.c: add-on installer;
                  langpack.c: language packs (BPS patches applied to the disc's files)
 appimage/AppRun  the AppImage entry point
 recomplauncher.json  RecompLauncher setup (discs, saves, settings), packed into the AppImage

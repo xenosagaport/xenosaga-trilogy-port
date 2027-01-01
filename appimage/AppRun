@@ -1,6 +1,6 @@
 #!/bin/bash
-# Xenosaga trilogy PC ports: one launcher for Episode I and II (III later).
-# Brings its own 32-bit runtime (glibc, SDL, X11/Wayland/Pulse client
+# Xenosaga trilogy PC ports: one launcher for Episode I, II and III.
+# Brings its own runtime (glibc, SDL, X11/Wayland/Pulse client
 # libraries) and its own ffmpeg; only the graphics driver comes from the
 # system. The game comes from your own disc images, which are never part of
 # this file: even the few pieces of the game program the ports need (VU
@@ -46,7 +46,7 @@ if [ -n "$APPIMAGE" ]; then
     cp -f "$HERE/xenosaga-trilogy.png" "$icons/xenosaga-trilogy.png" 2>/dev/null
     want="Exec=\"$APPIMAGE\""
     if ! grep -qxF "$want" "$apps/xenosaga-trilogy.desktop" 2>/dev/null; then
-        printf '[Desktop Entry]\nType=Application\nName=Xenosaga Trilogy\nComment=PC ports of Xenosaga Episode I and II\n%s\nIcon=xenosaga-trilogy\nCategories=Game;\nTerminal=false\n' "$want" \
+        printf '[Desktop Entry]\nType=Application\nName=Xenosaga Trilogy\nComment=PC ports of Xenosaga Episode I, II and III\n%s\nIcon=xenosaga-trilogy\nCategories=Game;\nTerminal=false\n' "$want" \
             > "$apps/xenosaga-trilogy.desktop"
         command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$apps" 2>/dev/null
     fi
@@ -80,22 +80,11 @@ export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-x11}" SDL_VIDEO_DRIVER="${SDL_VIDEO_D
 export SDL_AUDIODRIVER="${SDL_AUDIODRIVER:-pulseaudio}" SDL_AUDIO_DRIVER="${SDL_AUDIO_DRIVER:-${SDL_AUDIODRIVER:-pulseaudio}}"
 
 # NVIDIA laptops (hybrid graphics): render on the NVIDIA GPU through PRIME
-# offload. The OpenGL renderer needs the 32-bit NVIDIA GL library (on
-# Pop!_OS/Ubuntu: the libnvidia-gl-<version>:i386 package, which Steam also
-# pulls in); without it the game falls back to the software renderer, and the
-# launcher says so under its Renderer choice.
+# offload. The games are 64-bit, so the driver's own OpenGL library is enough
+# (up to 0.1.12 they also needed its 32-bit one).
 if [ -e /proc/driver/nvidia/version ]; then
     export __NV_PRIME_RENDER_OFFLOAD="${__NV_PRIME_RENDER_OFFLOAD:-1}"
     export __GLX_VENDOR_LIBRARY_NAME="${__GLX_VENDOR_LIBRARY_NAME:-nvidia}"
-    found=
-    for d in /usr/lib/i386-linux-gnu /usr/lib32 /usr/lib/i386-linux-gnu/nvidia; do
-        [ -e "$d/libGLX_nvidia.so.0" ] && found=1
-    done
-    if [ -z "$found" ]; then
-        nv="$(awk 'NR==1{for(i=1;i<=NF;i++) if($i~/^[0-9]+\.[0-9]+/){split($i,a,".");print a[1];exit}}' /proc/driver/nvidia/version)"
-        export XENO_LAUNCHER_NOTE="The 32-bit NVIDIA OpenGL driver is missing, so OpenGL falls back to Software. Install it with: sudo apt install libnvidia-gl-${nv}:i386"
-        echo "xenosaga-pc: $XENO_LAUNCHER_NOTE" >&2
-    fi
 fi
 
 # The launcher (settings, first-run conversion) starts the game itself with
@@ -103,7 +92,7 @@ fi
 # saved ones when there is nothing to set up.
 auto=
 [ -n "$XENO_PC_NO_LAUNCHER" ] && auto=--auto
-LD32=("$HERE/lib32/ld-linux.so.2" --library-path "$HERE/lib32")
+LD64=("$HERE/libgame/ld-linux-x86-64.so.2" --library-path "$HERE/libgame")
 cd "$DATA" || fail "cannot enter $DATA"
 export XENO_LAUNCHER_BIN_DIR="$HERE/usr/bin"
 # Event Theatre preview pictures are an optional download (theatre.pak): put
@@ -112,7 +101,7 @@ for p in "$XENO_PC_MODS_DIR/ep1/theatre.pak" "$XENO_PC_MODS_DIR/theatre.pak"; do
     [ -z "${XENO_PC_THEATRE_PAK:-}" ] && [ -f "$p" ] && export XENO_PC_THEATRE_PAK="$p"
 done
 rm -f "$DATA/.restart"
-"${LD32[@]}" "$HERE/usr/bin/xenosaga-launcher" $auto "$@" -- "${LD32[@]}" 2>&1 | tee "$DATA/last-run.log"
+"${LD64[@]}" "$HERE/usr/bin/xenosaga-launcher" $auto "$@" -- "${LD64[@]}" 2>&1 | tee "$DATA/last-run.log"
 status="${PIPESTATUS[0]}"
 # Next steps the launcher leaves here (Updates screen), after it has quit:
 #   restart          it switched the AppImage file to a newer version: start it again

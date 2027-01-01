@@ -9,11 +9,11 @@ byte for byte (games/<ep>/build/<unit>/build/<unit>.bin), or XENO_REF_FILES
 
 Every run of 32+ bytes shared with them is then looked up in the objects the
 build compiled from the public decompilation's own source (games/<ep>/
-build-pc/obj: src/, xmod/, the IOP sound driver):
+build-pc64/obj: src/, xmod/, the IOP sound driver):
   decomp   the same bytes are in those objects (tables the C source spells
            out, also present in the public repository); allowed
   text     mostly printable (strings); allowed
-  lib      in a distro library copied as is (lib32/, lib64/: glibc, libm, ffmpeg's
+  lib      in a distro library copied as is (libgame/, lib64/: glibc, libm, ffmpeg's
            codecs): standard tables the PS2 program also linked in (newlib's libm, codec
            tables), not game data; listed, allowed
   count    a plain counting sequence (16- or 32-bit numbers that each go up or
@@ -111,7 +111,7 @@ def source_symbols():
     """Names defined by decomp source objects, and names defined by port code."""
     game, port = set(), set()
     for ep in ('ep1', 'ep2', 'ep3'):
-        base = os.path.join(ROOT, 'games', ep, 'build-pc')
+        base = os.path.join(ROOT, 'games', ep, 'build-pc64')
         for o in glob.glob(os.path.join(base, 'obj', '**', '*.o'), recursive=True) + \
                  glob.glob(os.path.join(base, 'iop_audio.o')):
             for line in run(['nm', '--defined-only', o]).splitlines():
@@ -153,7 +153,7 @@ def main():
     # bytes of the checked files that also occur in the decomp-source objects
     objs = []
     for ep in ('ep1', 'ep2', 'ep3'):
-        base = os.path.join(ROOT, 'games', ep, 'build-pc')
+        base = os.path.join(ROOT, 'games', ep, 'build-pc64')
         objs += glob.glob(os.path.join(base, 'obj', '**', '*.o'), recursive=True)
         objs += glob.glob(os.path.join(base, 'iop_audio.o'))
     covered = {}
@@ -210,7 +210,7 @@ def main():
             cls = 'decomp' if uncovered(f, off, off + n) == 0 else 'retail'
         if cls == 'retail' and counting(blobs.setdefault(f, open(f, 'rb').read())[off:off + n]):
             cls = 'count'       # e.g. code points in a bundled font's character map
-        lib = '/lib32/' in f or '/lib64/' in f
+        lib = '/libgame/' in f or '/lib64/' in f
         if lib and cls == 'retail':
             cls = 'lib'         # distro library copied as is: a coincidence of standard constants
         totals[cls] += n

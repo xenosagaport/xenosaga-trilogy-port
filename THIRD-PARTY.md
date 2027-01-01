@@ -5,7 +5,7 @@
 | Component | Used for | Licence |
 |---|---|---|
 | SDL2 (sdl2-compat, SDL3) | window, input, audio of the launcher and the games | zlib |
-| glibc, X11/Wayland/PulseAudio client libraries | runtime (32-bit and 64-bit) | LGPL-2.1+, MIT and others |
+| glibc, X11/Wayland/PulseAudio client libraries | runtime | LGPL-2.1+, MIT and others |
 | FFmpeg (ffmpeg, ffprobe) | Episode I first-run movie conversion, movie playback | GPL-3.0 (built with `--enable-gpl --enable-version3`, x264) |
 | libarchive (`bsdtar`) | reading and unpacking add-on packs (.zip, .7z) | BSD-2-Clause |
 | libchdr (with its LZMA, zlib (miniz) and zstd decoders), built into the launcher and the games | reading `.chd` disc images | BSD-3-Clause (LZMA SDK: public domain; miniz: MIT; zstd: BSD) |

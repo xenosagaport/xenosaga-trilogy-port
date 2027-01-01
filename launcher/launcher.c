@@ -15,7 +15,7 @@
  * --auto starts the last-played game at once with the saved settings when
  * nothing needs doing. The games are xenosaga1 / xenosaga2 next to the launcher
  * (XENO_LAUNCHER_BIN_DIR overrides); "-- loader args..." are put in front of
- * the game's path (the AppImage's own 32-bit loader).
+ * the game's path (the AppImage's own loader).
  *
  * Saves: memory card 1 (memcard0) is shared by all episodes, like a real PS2
  * card; autosaves (autosaves/ep1, ep2, ep3) and Mod Options defaults
@@ -24,7 +24,7 @@
  * Environment (all optional): XENO_PC_MODS_DIR (mods folder), XENO_PC_DATA_DIR
  * (saves, extracted files, logs), XENO_LAUNCHER_CONFIG_DIR (settings),
  * XENO_FFMPEG (the ffmpeg command), XENO_LAUNCHER_NOTE (a line shown under the
- * renderer choice, e.g. the AppImage's missing-32-bit-GL-driver hint).
+ * renderer choice, e.g. a missing GL driver).
  */
 #include <SDL.h>
 #include <ctype.h>
@@ -2977,7 +2977,7 @@ static void paths(void)
         snprintf(lang_dirs[2], sizeof(lang_dirs[2]), "%.*s%clang", (int)(strrchr(e, LP_SEP) - e), e, LP_SEP);
     else
         snprintf(lang_dirs[2], sizeof(lang_dirs[2]), "%s%clang", bin_dir, LP_SEP);
-    /* bin_dir, not exe_dir: in the AppImage the launcher runs through lib32/ld-linux.so.2 */
+    /* bin_dir, not exe_dir: in the AppImage the launcher runs through libgame/ld-linux-x86-64.so.2 */
     snprintf(lang_dirs[3], sizeof(lang_dirs[3]), "%s%c..%cshare%cxenosaga-pc%clang", bin_dir, LP_SEP, LP_SEP, LP_SEP,
              LP_SEP);
     snprintf(log_path, sizeof(log_path), "%s%cconvert.log", data_dir, LP_SEP);

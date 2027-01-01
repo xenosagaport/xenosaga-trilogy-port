@@ -6,7 +6,7 @@
 # For each game in games.conf (or only the ones named):
 #   1. merges the followed branch (e.g. pc-integration) into games/<ep>'s
 #      trilogy-<ep> branch (a worktree of that repository; created on first run),
-#   2. reconfigures and builds the PC port (ninja),
+#   2. reconfigures and builds the PC port (ninja, the 64-bit build in build-pc64/),
 # then packs dist/Xenosaga-Trilogy-<version>-x86_64.AppImage, which runs the
 # no-game-data check (release builds), and copies it to $DEST if set.
 # A merge conflict stops the script: resolve it in games/<ep> and run again.
@@ -37,7 +37,7 @@ grep -v '^\s*#' games.conf | while read -r ep repo branch ps2build; do
     if [ -n "$MERGE" ]; then
         "${GIT[@]}" -C "$dir" merge --no-edit "$branch"
     fi
-    (cd "$dir" && python3 pc/configure.py >/dev/null && nice ninja -f build-pc/build.ninja | tail -n 1)
+    (cd "$dir" && python3 pc/configure.py --x86-64 >/dev/null && nice ninja -f build-pc64/build.ninja | tail -n 1)
 done
 
 scripts/make_appimage.sh $PERSONAL
