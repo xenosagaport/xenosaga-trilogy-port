@@ -31,6 +31,8 @@ for others to enjoy; it isn't meant to replace any other porting effort.
   licence (see [License](#license)).
 - **Issues welcome.** Report problems on the Issues page and I'll keep working
   on them until I'm happy with the result.
+- **PS4 (homebrew):** Episode I also runs on a PS4 that can run homebrew. See the
+  [PS4 guide](docs/ps4.md).
 - **Windows** is planned for later, but feel free to try a Windows port
   yourself with what's here.
 - **Episodes II and III** can now be played through to the ending, thanks to
@@ -129,6 +131,14 @@ carries a `recomplauncher.json`, so each episode gets its own tile there:
 - Saves, settings, logs and mods stay in the launcher's folder for the game
   (`recompdata/`), so RecompLauncher can back them up and keep them through
   updates. They are kept apart from a separately run AppImage's.
+
+### On a PS4 (homebrew)
+
+Episode I has a `.pkg` for a PS4 that can already run homebrew, in the
+[releases](https://github.com/xenosagaport/xenosaga-trilogy-port/releases). It
+needs your own disc image, like the Linux version. The [PS4 guide](docs/ps4.md)
+explains installing it, the settings, **HD textures** and saves. Episodes II and
+III are planned.
 
 ### Remapping controls
 
